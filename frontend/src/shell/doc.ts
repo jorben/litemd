@@ -25,6 +25,7 @@ const MODES: Mode[] = ["preview", "wysiwyg", "source", "split"];
 const LARGE = 5 * 1024 * 1024; // NF2：超过 5 MB 默认源码
 const HUGE = 20 * 1024 * 1024; // 超过 20 MB 只读源码
 const isMac = /Mac/i.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
+const isWindows = /Win/i.test(navigator.platform);
 
 const ICON = {
   preview: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
@@ -896,7 +897,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
         closeFind();
         return;
       }
-      const id = commandForKey(e, isMac);
+      const id = commandForKey(e, isMac, isWindows);
       if (!id || !commands[id]) return;
       // 输入框里的格式、粘贴为纯文本等按键交给输入框自己处理；原生菜单随后发来的同一命令由 runCommand 忽略。
       // 撤销 / 重做由 runCommand 交给输入框的撤销栈，这里仍拦下，避免原生默认行为再撤销一次

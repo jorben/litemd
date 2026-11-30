@@ -3,6 +3,7 @@ package menu
 import (
 	"errors"
 	"runtime"
+	"strings"
 
 	"github.com/egoist/mygo"
 )
@@ -69,7 +70,7 @@ func toItems(list []Spec) []*mygo.MenuItem {
 			out = append(out, &mygo.MenuItem{Role: mygo.MenuRole(s.Role), Label: s.Label})
 		case KindGo:
 			specs[s.ID] = s
-			out = append(out, &mygo.MenuItem{ID: s.ID, Label: s.Label, Accelerator: s.Accel,
+			out = append(out, &mygo.MenuItem{ID: s.ID, Label: s.Label, Accelerator: NativeAccel(s.Accel, runtime.GOOS),
 				Click: func(_ *mygo.MenuItem, w *mygo.Window) {
 					if fn := handle[s.ID]; fn != nil {
 						fn(target(w))
@@ -77,7 +78,7 @@ func toItems(list []Spec) []*mygo.MenuItem {
 				}})
 		case KindPage:
 			specs[s.ID] = s
-			out = append(out, &mygo.MenuItem{ID: s.ID, Label: s.Label, Accelerator: s.Accel,
+			out = append(out, &mygo.MenuItem{ID: s.ID, Label: s.Label, Accelerator: NativeAccel(s.Accel, runtime.GOOS),
 				Click: func(_ *mygo.MenuItem, w *mygo.Window) {
 					if t := target(w); t != nil && IsDocWindow(t) {
 						_ = Command.Emit(t, CommandRequest{ID: s.ID})
@@ -86,6 +87,33 @@ func toItems(list []Spec) []*mygo.MenuItem {
 		}
 	}
 	return out
+}
+
+// NativeAccel 返回交给原生菜单注册的加速键。
+//
+// Windows 上 AltGr 等同 Ctrl+Alt：mygo 的原生菜单在 WebView2 的 AcceleratorKeyPressed 里按虚拟键和
+// Ctrl/Alt 状态匹配加速键，匹配上就拦下按键。法语键盘 AltGr+3 打 #、德语 AltGr+0 打 } 时，字符到不了
+// 页面，却执行了「标题 3」「正文」。所以 Windows 上带 Ctrl+Alt 的快捷键不注册到原生菜单，只由页面
+// 按同一张表处理（frontend/src/shell/keys.ts 能区分 AltGr 输入）；代价是这些菜单项不显示快捷键。
+// 这些都是页面命令（TestNativeAccelOnlyDropsPageCommands），焦点在文档窗口时才有意义。
+// Linux 上 AltGr 是单独的修饰键，macOS 用 ⌘⌥，都不受影响。
+func NativeAccel(accel, goos string) string {
+	if goos != "windows" || accel == "" {
+		return accel
+	}
+	ctrl, alt := false, false
+	for _, p := range strings.Split(strings.ToLower(accel), "+") {
+		switch p {
+		case "cmdorctrl", "commandorcontrol", "ctrl", "control":
+			ctrl = true
+		case "alt", "option":
+			alt = true
+		}
+	}
+	if ctrl && alt {
+		return ""
+	}
+	return accel
 }
 
 // Enabled 计算一个菜单项在给定窗口状态下是否可用（纯函数，便于测试）。

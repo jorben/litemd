@@ -148,3 +148,33 @@ func TestEnglishLabels(t *testing.T) {
 	walk(Build(true))
 	walk(Build(false))
 }
+
+// Windows 上带 Ctrl+Alt 的快捷键不注册到原生菜单（AltGr 等同 Ctrl+Alt，见 NativeAccel），只由页面处理：
+// 它们必须都是页面命令，否则这些快捷键就没有人处理了。
+func TestNativeAccelOnlyDropsPageCommands(t *testing.T) {
+	dropped := 0
+	Walk(Build(false), func(s Spec) {
+		if s.Accel == "" || NativeAccel(s.Accel, "windows") != "" {
+			return
+		}
+		dropped++
+		if s.Kind != KindPage {
+			t.Errorf("%s（%s）不是页面命令，Windows 上去掉原生加速键后没有人处理", s.ID, s.Accel)
+		}
+	})
+	if dropped == 0 {
+		t.Fatal("标题等 Ctrl+Alt 快捷键应从 Windows 原生菜单去掉")
+	}
+	for _, c := range []struct{ accel, goos, want string }{
+		{"CmdOrCtrl+Alt+3", "windows", ""},
+		{"CmdOrCtrl+Alt+Shift+V", "windows", ""},
+		{"CmdOrCtrl+Shift+S", "windows", "CmdOrCtrl+Shift+S"},
+		{"Ctrl+`", "windows", "Ctrl+`"},
+		{"CmdOrCtrl+Alt+3", "linux", "CmdOrCtrl+Alt+3"},
+		{"CmdOrCtrl+Alt+3", "darwin", "CmdOrCtrl+Alt+3"},
+	} {
+		if got := NativeAccel(c.accel, c.goos); got != c.want {
+			t.Errorf("NativeAccel(%q, %q) = %q，应为 %q", c.accel, c.goos, got, c.want)
+		}
+	}
+}
