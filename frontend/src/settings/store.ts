@@ -19,6 +19,7 @@ export interface PageSettings {
   codeFont: string;
   networkImages: boolean;
   autoUpdate: boolean;
+  betaUpdates: boolean;
   statusBar: boolean;
   checkDefaultApp: boolean;
 }
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS: PageSettings = {
   codeFont: "system",
   networkImages: true,
   autoUpdate: true,
+  betaUpdates: false,
   statusBar: true,
   checkDefaultApp: true,
 };

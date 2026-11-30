@@ -1,5 +1,5 @@
 // Package update 实现应用内自动更新（PRD F11.4，技术方案 3.9 节）。
-// 启动后在后台检查（设置中可关闭）；有新版本时下载并校验签名，然后用提示条告诉所有文档窗口
+// 启动后在后台检查（设置中可关闭）；设置中选了测试版时也接收 prerelease；有新版本时下载并校验签名，然后用提示条告诉所有文档窗口
 // 「已下载，重启后完成更新」。检查不上传任何用户数据（mygo 只请求 GitHub Release 的清单）。
 package update
 
@@ -27,6 +27,8 @@ var (
 	mu  sync.Mutex
 	cur = Status{State: "idle"}
 	run sync.Mutex
+	// beta 返回设置中的「接收测试版更新」，由 Install 注入；每次检查前读取，改设置后下次检查即生效
+	beta = func() bool { return false }
 )
 
 func set(s Status) {
@@ -59,6 +61,9 @@ func Check(manual bool) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	set(Status{State: "checking"})
+	// 测试版通道：mygo 改为通过 GitHub API 取版本号最高的非草稿发布（含 prerelease）。
+	// 关闭时只看 latest；mygo 从不降级，运行测试版的用户等到更高的正式版才会再更新
+	mygo.Updater.SetPrereleases(beta())
 	up, err := mygo.Updater.Check(ctx)
 	if err != nil {
 		set(Status{State: "error", Message: err.Error()})
@@ -86,8 +91,11 @@ func info(msg, detail string) {
 	_, _ = mygo.Dialog.Message(mygo.MessageOptions{Type: mygo.MessageInfo, Message: msg, Detail: detail, Buttons: []string{l10n.T("好")}})
 }
 
-// Install 在启动后延迟检查一次（enabled 为设置中的「自动检查更新」）。
-func Install(enabled func() bool) {
+// Install 在启动后延迟检查一次（enabled 为设置中的「自动检查更新」，betaOn 为「接收测试版更新」）。
+func Install(enabled, betaOn func() bool) {
+	if betaOn != nil {
+		beta = betaOn
+	}
 	mygo.App.WhenReady(func() {
 		time.AfterFunc(5*time.Second, func() {
 			if enabled() {

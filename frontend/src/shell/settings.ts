@@ -170,7 +170,8 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
         return (
           group(
             row("networkImages", "加载文档中的网络图片", sw("networkImages"), t("关闭后不加载网络图片。已打开的窗口需重新载入。")) +
-            row("autoUpdate", "自动检查更新", sw("autoUpdate"), t("检查时不上传任何个人数据。")),
+            row("autoUpdate", "自动检查更新", sw("autoUpdate"), t("检查时不上传任何个人数据。")) +
+            row("betaUpdates", "接收测试版更新", sw("betaUpdates"), t("提前体验新功能，可能不够稳定。关闭后不会退回旧版本，下一个正式版发布时再更新。")),
           ) +
           `<div class="note">${svg("check")}<p>${t("LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。")}</p></div>`
         );
