@@ -18,7 +18,8 @@ import { bindFindToVmark, findState, onFind, replaceAllInWysiwyg, replaceCurrent
 import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
 import { countWords, sourceHeadings } from "./text";
 import { buildExportHtml } from "./exportHtml";
-import { applyLanguage, t } from "./i18n";
+import { applyLanguage, isEnglish, t } from "./i18n";
+import { errorText, isNeedSave } from "./errors";
 
 export type Mode = "preview" | "wysiwyg" | "source" | "split";
 const MODES: Mode[] = ["preview", "wysiwyg", "source", "split"];
@@ -829,7 +830,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
       img.dataset.lmLoaded = "1";
       img.src = URL.createObjectURL(blob);
     } catch (err) {
-      showBanner({ key: "netimg", kind: "warn", title: t("这张网络图片没有加载"), detail: String(err), actions: [], closable: true });
+      showBanner({ key: "netimg", kind: "warn", title: t("这张网络图片没有加载"), detail: errorText(err), actions: [], closable: true });
     }
   });
 
@@ -883,7 +884,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
       const out = kind === "html" ? await Export.html(html, title) : kind === "pdf" ? await Export.pdf(html, title, opts.paper) : (await Export.print(html), "");
       if (out) flash(t("已导出"));
     } catch (err) {
-      showBanner({ key: "exportfail", kind: "danger", title: t("导出失败"), detail: String(err), actions: [], closable: true });
+      showBanner({ key: "exportfail", kind: "danger", title: t("导出失败"), detail: errorText(err), actions: [], closable: true });
     }
   }
 
@@ -965,7 +966,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     else if (source) source.insert(md);
   }
   function needSave(): void {
-    showBanner({ key: "needsave", kind: "info", title: t("请先保存文档，再粘贴图片"), detail: t("图片会存到文档旁边的 assets 文件夹，未命名文档还没有位置。"),
+    showBanner({ key: "needsave", kind: "info", title: t("请先保存文档，再插入图片"), detail: t("图片会存到文档旁边的文件夹里，未命名文档还没有位置。"),
       actions: [{ label: t("存储…"), primary: true, run: () => Session.saveAs() }], closable: true });
   }
   app.addEventListener(
@@ -981,7 +982,8 @@ export async function docPage(app: HTMLElement): Promise<void> {
         const rel = await Assets.saveImage(toBase64(new Uint8Array(await file.arrayBuffer())));
         await insertImage(rel);
       } catch (err) {
-        showBanner({ key: "imgfail", kind: "danger", title: t("图片没有保存"), detail: String(err), actions: [], closable: true });
+        if (isNeedSave(err)) needSave();
+        else showBanner({ key: "imgfail", kind: "danger", title: t("图片没有保存"), detail: errorText(err), actions: [], closable: true });
       }
     },
     true,
@@ -990,17 +992,25 @@ export async function docPage(app: HTMLElement): Promise<void> {
     if (mode === "preview" || readOnly || !paths.length) return;
     try {
       const rels = await Assets.importDropped(paths);
+      const skipped: string[] = [];
       for (const [i, rel] of rels.entries()) {
-        if (!rel) continue; // 这张图片没有保存（读不了、不是图片或太大），其他文件照常插入
-        if (/\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(paths[i]!)) await insertImage(rel);
-        else {
-          const name = paths[i]!.split(/[\\/]/).pop()!;
-          if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "text", text: name, marks: [{ type: "link", attrs: { href: rel } }] }).run();
-          else source?.insert(`[${name}](${rel.replace(/ /g, "%20")})`);
+        const name = paths[i]!.split(/[\\/]/).pop()!;
+        if (!rel) {
+          skipped.push(name); // 读不了、不是图片或太大，其他文件照常插入
+          continue;
         }
+        if (/\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(paths[i]!)) await insertImage(rel);
+        else if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "text", text: name, marks: [{ type: "link", attrs: { href: rel } }] }).run();
+        else source?.insert(`[${name}](${rel.replace(/ /g, "%20")})`);
       }
+      if (skipped.length) {
+        const names = new Intl.ListFormat(isEnglish() ? "en" : "zh-CN").format(skipped.slice(0, 3)) + (skipped.length > 3 ? "…" : "");
+        showBanner({ key: "dropskip", kind: "warn", title: t("{n} 个文件没有插入", { n: skipped.length }),
+          detail: t("{names}：不是图片、无法读取，或超过 50 MB。", { names }), actions: [], closable: true });
+      } else hideBanner("dropskip");
     } catch (err) {
-      if (String(err).includes("先保存")) needSave();
+      if (isNeedSave(err)) needSave();
+      else showBanner({ key: "imgfail", kind: "danger", title: t("拖入的文件没有插入"), detail: errorText(err), actions: [], closable: true });
     }
   });
 

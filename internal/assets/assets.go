@@ -53,6 +53,7 @@ var (
 	ErrNotDropped  = errors.New("assets: 路径不是本窗口拖入的")
 	ErrBadURL      = errors.New("assets: 只能加载 http(s) 图片")
 	ErrPrivateAddr = errors.New("assets: 不能加载本机或内网地址的图片")
+	ErrBadCustom   = errors.New("assets: 自定义目录必须在文档目录之内")
 )
 
 // Base 返回某个令牌的协议 URL 前缀（Windows 上 WebView2 把自定义协议映射到 http://<scheme>.localhost）。
@@ -250,10 +251,11 @@ func TargetDir(docPath string, r Rule) (abs, rel string, err error) {
 	case "same":
 		rel = ""
 	case "custom":
-		rel = filepath.Clean(filepath.FromSlash(r.Custom))
-		if filepath.IsAbs(rel) || rel == ".." || strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
-			return "", "", errors.New("assets: 自定义目录必须在文档目录之内")
+		if !localpath.RelDirInside(r.Custom) {
+			return "", "", ErrBadCustom
 		}
+		// \ 与 / 都是分隔符（与设置页的校验一致），插入 Markdown 的路径统一用 /
+		rel = filepath.Clean(filepath.FromSlash(strings.ReplaceAll(r.Custom, `\`, "/")))
 		if rel == "." {
 			rel = ""
 		}

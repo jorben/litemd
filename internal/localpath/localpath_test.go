@@ -99,3 +99,17 @@ func TestForeignUNC(t *testing.T) {
 		t.Error("其他系统没有 UNC 路径")
 	}
 }
+
+// 「自定义相对路径」必须留在文档目录之内（F6.3）；/ 与 \ 都是分隔符，结果与系统无关。
+func TestRelDirInside(t *testing.T) {
+	for _, ok := range []string{"images", "assets/img", `assets\img`, "./pics", "a/../b", "a/b/../../c", "图片", "my images"} {
+		if !RelDirInside(ok) {
+			t.Errorf("%q 应合法", ok)
+		}
+	}
+	for _, bad := range []string{"", "  ", "..", "../img", "a/../../b", `..\img`, "/abs", `\abs`, `C:\img`, "C:img", "a:b", "a*b", "a?b", `a"b`, "a<b", "a|b", "a\tb"} {
+		if RelDirInside(bad) {
+			t.Errorf("%q 应不合法", bad)
+		}
+	}
+}

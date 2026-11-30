@@ -5,6 +5,7 @@ import { DefaultApp, Settings, Update, events, type DefaultStatus, type Status, 
 import { getSettings, setSettings } from "../settings/store";
 import { applyAppearance, FONT_STEPS, watchSystemTheme } from "./theme";
 import { applyLanguage, t } from "./i18n";
+import { relDirInside } from "./relDir";
 
 type Tab = "general" | "edit" | "look" | "privacy" | "about";
 const TABS: Array<[Tab, string]> = [["general", "通用"], ["edit", "编辑"], ["look", "外观"], ["privacy", "隐私"], ["about", "关于"]];
@@ -46,6 +47,8 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
   let defApp: DefaultStatus = { supported: false, isDefault: false, current: "" };
   let defBusy = false;
   let defFailed = false;
+  // 自定义图片目录输入框里还没保存的值：输入时即时校验，不合法的不保存（否则之后每次粘贴图片都会失败）
+  let customDraft: string | null = null;
   const loadDefApp = () =>
     void DefaultApp.status().then((st) => {
       defApp = st;
@@ -103,6 +106,17 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
   const group = (rows: string) => `<section class="group">${rows}</section>`;
   const restart = t("重启后生效。");
 
+  /** 自定义图片目录：必须是文档目录之内的相对路径，不合法时在说明处提示。 */
+  function customDirRow(): string {
+    const v = customDraft ?? view.imageCustom;
+    const bad = !relDirInside(v);
+    const input = `<input type="text" class="txt-in" id="${id("imageCustom")}" data-k="imageCustom" value="${esc(v)}" spellcheck="false" autocomplete="off" aria-describedby="h-imageCustom"${bad ? ' aria-invalid="true"' : ""}>`;
+    const help = bad
+      ? t("必须是文档所在文件夹之内的相对路径：不能以 / 或盘符开头，不能用 .. 走出去，也不能包含 : * ? < > | 等字符。改正之前不会保存。")
+      : t("相对于文档所在的文件夹，例如 images 或 assets/img。");
+    return row("imageCustom", "自定义相对路径", input, esc(help), bad);
+  }
+
   /** 默认 Markdown 应用：不是 LiteMd 时提供「设为默认」，由用户决定（系统可能弹窗确认）。 */
   function defaultAppRow(): string {
     const help = defFailed
@@ -140,9 +154,7 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
           group(
             row("imageRule", "粘贴的图片存到", sel("imageRule", [["assets", "./assets/"], ["named", "./<文件名>.assets/"], ["same", "与文件同一目录"], ["custom", "自定义相对路径"]]),
               t("文件名为 image-年月日-时分秒.png，重名时自动加序号。")) +
-            (view.imageRule === "custom"
-              ? row("imageCustom", "自定义相对路径", `<input type="text" class="txt-in" id="${id("imageCustom")}" data-k="imageCustom" value="${esc(view.imageCustom)}" spellcheck="false" autocomplete="off">`)
-              : ""),
+            (view.imageRule === "custom" ? customDirRow() : ""),
           ) +
           group(
             row("tabWidth", "代码块 Tab 宽度", sel("tabWidth", [[2, "2 个空格"], [4, "4 个空格"], [8, "8 个空格"]])) +
@@ -278,6 +290,10 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
   // 拖动字号滑块时即时显示数值，松开后保存
   app.addEventListener("input", (e) => {
     const el = e.target as HTMLInputElement;
+    if (el.dataset.k === "imageCustom") {
+      customDraft = el.value;
+      return render();
+    }
     if (el.type !== "range") return;
     const px = `${Math.round(16 * (FONT_STEPS[Number(el.value)] ?? 1))} px`;
     el.setAttribute("aria-valuetext", px);
@@ -291,6 +307,12 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
     if (el instanceof HTMLInputElement && el.type === "checkbox") return void save({ [k]: el.checked } as Partial<View>);
     if (el instanceof HTMLInputElement && el.type === "range") return void save({ fontScale: FONT_STEPS[Number(el.value)] ?? 1 });
     if (k === "tabWidth") return void save({ tabWidth: Number(el.value) });
+    if (k === "imageCustom") {
+      customDraft = el.value;
+      if (!relDirInside(el.value)) return render(); // 不合法：保留输入和提示，不保存
+      customDraft = null;
+      return void save({ imageCustom: el.value.trim() });
+    }
     void save({ [k]: el.value } as Partial<View>);
   });
   render();

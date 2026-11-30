@@ -162,6 +162,8 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-settings select, .lm-settings .txt-in { height: 28px; width: 192px; box-sizing: border-box; padding: 0 28px 0 10px; border: 0; border-radius: 7px; background: var(--bg-color); color: var(--text-color); font: inherit; box-shadow: 0 0 0 .5px var(--control-border, var(--border-color)), 0 1px 1px rgba(0,0,0,.04); appearance: none; -webkit-appearance: none; cursor: var(--cursor-interactive, default); text-overflow: ellipsis; }
 .lm-settings .txt-in { padding-right: 10px; cursor: text; user-select: text; }
 .lm-settings .txt-in:focus { outline: none; box-shadow: 0 0 0 2px var(--accent-primary); }
+.lm-settings .txt-in[aria-invalid="true"] { box-shadow: 0 0 0 1.5px var(--warning-color, #8d5e00); }
+.lm-settings .txt-in[aria-invalid="true"]:focus { box-shadow: 0 0 0 2px var(--warning-color, #8d5e00); }
 .lm-settings select:hover { background: color-mix(in srgb, var(--text-color) 3%, var(--bg-color)); }
 .lm-settings .sel .lm-i { position: absolute; right: 8px; top: 50%; margin-top: -7px; color: var(--text-secondary); pointer-events: none; }
 
