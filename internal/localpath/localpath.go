@@ -82,6 +82,34 @@ func uncVolume(p string) string {
 	return prefix + strings.Join(seg, `\`)
 }
 
+// RelDirInside 报告 rel 是不是留在某个目录之内的相对目录（粘贴图片的「自定义相对路径」，PRD F6.3）：
+// 不能为空、不能是绝对路径、不能带盘符或以分隔符开头，按 .. 回退时不能走出这个目录；也不能含 Windows
+// 不允许出现在文件名里的字符和控制字符。/ 与 \ 都算分隔符，任何系统上结果相同（设置页按同一规则校验，
+// frontend/src/shell/relDir.ts）。
+func RelDirInside(rel string) bool {
+	if strings.TrimSpace(rel) == "" || rel[0] == '/' || rel[0] == '\\' || strings.ContainsAny(rel, `<>:"|?*`) {
+		return false
+	}
+	depth := 0
+	for _, part := range strings.FieldsFunc(rel, func(r rune) bool { return r == '/' || r == '\\' }) {
+		for _, r := range part {
+			if r < 0x20 || r == 0x7f {
+				return false
+			}
+		}
+		switch part {
+		case ".":
+		case "..":
+			if depth--; depth < 0 {
+				return false
+			}
+		default:
+			depth++
+		}
+	}
+	return true
+}
+
 func hasPrefixFold(s, prefix string) bool {
 	return len(s) >= len(prefix) && strings.EqualFold(s[:len(prefix)], prefix)
 }

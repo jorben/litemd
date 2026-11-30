@@ -15,6 +15,7 @@ import (
 	"github.com/egoist/mygo"
 
 	"github.com/jorben/litemd/internal/doc"
+	"github.com/jorben/litemd/internal/localpath"
 )
 
 // Version 是当前设置文件的版本。
@@ -75,6 +76,10 @@ func (s Settings) Normalize() Settings {
 	}
 	if !validRule[s.ImageRule] {
 		s.ImageRule = d.ImageRule
+	}
+	// 走出文档目录的自定义图片目录会让每次粘贴、拖入图片都失败（F6.3）；设置页不会保存这样的值
+	if !localpath.RelDirInside(s.ImageCustom) {
+		s.ImageCustom = d.ImageCustom
 	}
 	if !validTheme[s.Theme] {
 		s.Theme = d.Theme

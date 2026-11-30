@@ -118,8 +118,11 @@ func TestSaveImage(t *testing.T) {
 	if r, _ := SaveImage(doc, png, now, Rule{Kind: "custom", Custom: "pics/2026"}); r != "pics/2026/image-20261114-021530.png" {
 		t.Fatalf("custom: %q", r)
 	}
-	if _, err := SaveImage(doc, png, now, Rule{Kind: "custom", Custom: "../outside"}); err == nil {
-		t.Fatal("自定义目录不能跑出文档目录")
+	if _, err := SaveImage(doc, png, now, Rule{Kind: "custom", Custom: "../outside"}); !errors.Is(err, ErrBadCustom) {
+		t.Fatalf("自定义目录不能跑出文档目录: %v", err)
+	}
+	if r, _ := SaveImage(doc, png, now, Rule{Kind: "custom", Custom: `pics\win`}); r != "pics/win/image-20261114-021530.png" {
+		t.Fatalf("自定义目录里的 \\ 按分隔符处理: %q", r)
 	}
 	if _, err := SaveImage("", png, now, Rule{}); !errors.Is(err, ErrNeedSave) {
 		t.Fatalf("未命名文档: %v", err)

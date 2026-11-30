@@ -23,6 +23,16 @@ func TestDecodeFillsMissingAndFixesInvalid(t *testing.T) {
 	if s.Theme != "dark" || s.DefaultMode != "preview" || s.TabWidth != 4 || s.FontScale != 1 || !s.Autosave || s.ImageRule != "assets" || !s.CheckDefaultApp {
 		t.Fatalf("%+v", s)
 	}
+	// 走出文档目录的自定义图片目录会让每次粘贴图片都失败，改回默认值
+	for _, bad := range []string{"../img", "/abs", ""} {
+		s, _ := Decode([]byte(`{"imageRule":"custom","imageCustom":"` + bad + `"}`))
+		if s.ImageRule != "custom" || s.ImageCustom != "images" {
+			t.Fatalf("%q: %+v", bad, s)
+		}
+	}
+	if s, _ := Decode([]byte(`{"imageCustom":"pics/2026"}`)); s.ImageCustom != "pics/2026" {
+		t.Fatalf("合法的自定义目录应保留: %q", s.ImageCustom)
+	}
 	if _, err := Decode([]byte("{broken")); err == nil {
 		t.Fatal("损坏的文件应报错")
 	}
