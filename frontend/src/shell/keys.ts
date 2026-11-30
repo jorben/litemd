@@ -9,10 +9,13 @@ export const DEDUPE_MS = 150;
 
 export interface KeyLike {
   code: string;
+  /** 按键打出的字符（KeyboardEvent.key），用于识别 AltGr 输入 */
+  key?: string;
   metaKey: boolean;
   ctrlKey: boolean;
   altKey: boolean;
   shiftKey: boolean;
+  getModifierState?(key: string): boolean;
 }
 
 const KEY_CODE: Record<string, string> = {
@@ -25,6 +28,7 @@ interface Parsed {
   alt: boolean;
   shift: boolean | null; // null：不检查（Plus 有无 Shift 都行）
   code: string;
+  char: string | null; // 键上的字符（小写），用于识别 Windows 上 Ctrl+Alt 打出的其他字符；null：不检查
 }
 
 export function parseAccel(accel: string, mac: boolean): Parsed | null {
@@ -34,10 +38,13 @@ export function parseAccel(accel: string, mac: boolean): Parsed | null {
   if (!key) return null;
   const mods = new Set(parts.map((p) => p.toLowerCase()));
   let code: string;
+  let char: string | null = key.toLowerCase();
   if (/^[a-z]$/i.test(key)) code = "Key" + key.toUpperCase();
   else if (/^[0-9]$/.test(key)) code = "Digit" + key;
-  else if (KEY_CODE[key]) code = KEY_CODE[key]!;
-  else return null;
+  else if (KEY_CODE[key]) {
+    code = KEY_CODE[key]!;
+    if (key === "Plus") char = null;
+  } else return null;
   const cmdOrCtrl = mods.has("cmdorctrl") || mods.has("commandorcontrol");
   return {
     meta: mac ? cmdOrCtrl || mods.has("cmd") : mods.has("cmd"),
@@ -45,6 +52,7 @@ export function parseAccel(accel: string, mac: boolean): Parsed | null {
     alt: mods.has("alt"),
     shift: key === "Plus" ? null : mods.has("shift"),
     code,
+    char,
   };
 }
 
@@ -63,13 +71,30 @@ export function acceleratorTable(mac: boolean): Record<string, string> {
   return (mac ? table.mac : table.other) as Record<string, string>;
 }
 
-/** 按键对应的页面命令 ID（没有时返回 null）。 */
-export function commandForKey(e: KeyLike, mac: boolean): string | null {
+/**
+ * 按键对应的页面命令 ID（没有时返回 null）。windows 为真时按 Windows 处理 AltGr（见 typesOtherChar）。
+ *
+ * AltGr 打出的字符是输入，不是快捷键：Windows 上 AltGr 在页面里表现为 Ctrl+Alt，法语键盘的 # { [ |、
+ * 德语的 }、西语的 @ 都是 AltGr+数字，按物理键位匹配会被当成「标题 n」「正文」。浏览器报告了 AltGraph
+ * 时一律不当快捷键（Linux 上 AltGr 不带 Ctrl，本来也匹配不上）。
+ */
+export function commandForKey(e: KeyLike, mac: boolean, windows = false): string | null {
+  if (!mac && e.getModifierState?.("AltGraph")) return null;
   for (const [id, accel] of Object.entries(acceleratorTable(mac))) {
     const p = parseAccel(accel, mac);
-    if (p && matches(p, e)) return id;
+    if (p && matches(p, e) && !(windows && typesOtherChar(p, e))) return id;
   }
   return null;
+}
+
+/**
+ * Windows 把 Ctrl+Alt 当作 AltGr：同时按下 Ctrl 和 Alt 时，打出的字符不是快捷键上的那个键（如法语键盘
+ * Ctrl+Alt+3 打出 #），就是在输入字符。与 prosemirror-keymap 的处理一致（Windows 上 Ctrl+Alt 只按
+ * 打出的字符匹配，不按物理键位）。
+ */
+function typesOtherChar(p: Parsed, e: KeyLike): boolean {
+  if (!e.ctrlKey || !e.altKey || p.char === null || !e.key || [...e.key].length !== 1) return false;
+  return e.key.toLowerCase() !== p.char;
 }
 
 /**

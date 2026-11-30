@@ -152,6 +152,10 @@ func renderKeybindings() string {
 在预览和只读文件中不可用。Windows / Linux 一列为「—」的项在该平台没有对应快捷键；「退出」在 Linux 上为
 ` + "`Ctrl+Q`" + `，Windows 上用 ` + "`Alt+F4`" + ` 关闭窗口。
 
+Windows 上 AltGr 等同 ` + "`Ctrl+Alt`" + `：用 AltGr 输入的字符（如法语键盘的 ` + "`#`" + `、德语键盘的 ` + "`}`" + `）照常输入，
+不会触发快捷键。因此带 ` + "`Ctrl+Alt`" + ` 的快捷键在 Windows 上只由页面处理，菜单里不显示（` + "`internal/menu/menu.go`" + ` 的
+` + "`NativeAccel`" + `）。
+
 `)
 	for _, s := range secs {
 		if len(s.rows) == 0 {

@@ -32,6 +32,25 @@ describe("快捷键表", () => {
     expect(commandForKey(key("KeyY", { ctrl: true }), false)).toBe("redo");
     expect(commandForKey(key("KeyB", { meta: true }), false)).toBeNull();
   });
+  it("Windows 上 AltGr 打出的字符是输入，不是快捷键", () => {
+    // Windows 上 AltGr 在页面里是 Ctrl+Alt，Chromium 同时报告 AltGraph
+    const altGr = (code: string, char: string) => ({ ...key(code, { ctrl: true, alt: true }), key: char, getModifierState: (k: string) => k === "AltGraph" });
+    for (const [code, char] of [["Digit3", "#"], ["Digit4", "{"], ["Digit5", "["], ["Digit6", "|"], ["Digit0", "}"], ["Digit2", "@"], ["KeyC", "ć"], ["Digit2", "²"]] as const) {
+      expect(commandForKey(altGr(code, char), false, true), `${code} ${char}`).toBeNull();
+      expect(commandForKey(altGr(code, char), false, false), `Linux ${code} ${char}`).toBeNull();
+    }
+    // 左 Ctrl+左 Alt 不带 AltGraph，但 Windows 也把它当 AltGr 打字：打出的字符不是键上的就是输入
+    const ctrlAlt = (code: string, char: string, shift = false) => ({ ...key(code, { ctrl: true, alt: true, shift }), key: char, getModifierState: () => false });
+    expect(commandForKey(ctrlAlt("Digit3", "#"), false, true)).toBeNull();
+    expect(commandForKey(ctrlAlt("Digit3", "3"), false, true)).toBe("heading-3");
+    expect(commandForKey(ctrlAlt("KeyC", "c"), false, true)).toBe("code-block");
+    expect(commandForKey(ctrlAlt("KeyV", "V", true), false, true)).toBe("paste-plain");
+    expect(commandForKey(ctrlAlt("Digit0", "Dead"), false, true)).toBe("paragraph");
+    // 只在 Windows 上按字符判断：Linux 上 Ctrl+Alt 不是 AltGr
+    expect(commandForKey(ctrlAlt("Digit3", "\""), false, false)).toBe("heading-3");
+    // macOS 的 ⌘⌥ 不受影响
+    expect(commandForKey({ ...key("Digit3", { meta: true, alt: true }), key: "£" }, true)).toBe("heading-3");
+  });
   it("菜单与键盘重复触发只执行一次", () => {
     let t = 0;
     const d = new Deduper(() => t);
