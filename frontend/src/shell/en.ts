@@ -37,7 +37,9 @@ export const EN: Record<string, string> = {
   "「加载网络图片」设置已更改": "The “Load network images” setting changed", "重新载入后对这个窗口生效。": "Reload to apply it to this window.",
   "图片没有保存": "The image wasn't saved", "请先保存文档，再插入图片": "Save the document before inserting images",
   "图片会存到文档旁边的文件夹里，未命名文档还没有位置。": "Images are saved in a folder next to the document; an untitled document has no location yet.",
-  "{n} 个文件没有插入": "Some files weren't inserted ({n})",
+  "只读文件不能插入图片或链接": "Images and links can't be inserted into a read-only file",
+  "预览模式下不能插入图片或文件": "Images and files can't be inserted in Preview", "进入编辑后再拖进来。": "Start editing, then drop them again.",
+  "进入编辑": "Start Editing", "{n} 个文件没有插入": "Some files weren't inserted ({n})",
   "{names}：不是图片、无法读取，或超过 50 MB。": "{names}: not an image, unreadable, or larger than 50 MB.",
   "拖入的文件没有插入": "The dropped files weren't inserted",
   // Go 侧错误（errors.ts）

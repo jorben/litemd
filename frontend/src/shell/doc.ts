@@ -25,6 +25,9 @@ export type Mode = "preview" | "wysiwyg" | "source" | "split";
 const MODES: Mode[] = ["preview", "wysiwyg", "source", "split"];
 const LARGE = 5 * 1024 * 1024; // NF2：超过 5 MB 默认源码
 const HUGE = 20 * 1024 * 1024; // 超过 20 MB 只读源码
+/** 拖进文档窗口时在新窗口打开的文件（与 internal/start 的 IsOpenable 一致） */
+const DOC_FILE = /\.(md|markdown|mdown|mkd|txt)$/i;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
 const isMac = /Mac/i.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
 const isWindows = /Win/i.test(navigator.platform);
 
@@ -969,10 +972,23 @@ export async function docPage(app: HTMLElement): Promise<void> {
     showBanner({ key: "needsave", kind: "info", title: t("请先保存文档，再插入图片"), detail: t("图片会存到文档旁边的文件夹里，未命名文档还没有位置。"),
       actions: [{ label: t("存储…"), primary: true, run: () => Session.saveAs() }], closable: true });
   }
+  /** 拖入的图片和文件不能插入时（只读、预览）说明原因；能插入时返回 false。 */
+  function cannotInsert(): boolean {
+    if (readOnly || huge) {
+      showBanner({ key: "drop", kind: "info", title: t("只读文件不能插入图片或链接"), actions: [], closable: true });
+      return true;
+    }
+    if (mode === "preview") {
+      showBanner({ key: "drop", kind: "info", title: t("预览模式下不能插入图片或文件"), detail: t("进入编辑后再拖进来。"),
+        actions: [{ label: t("进入编辑"), primary: true, run: () => runCommand("toggle-edit") }], closable: true });
+      return true;
+    }
+    return false;
+  }
   app.addEventListener(
     "paste",
     async (e) => {
-      if (mode === "preview" || readOnly) return;
+      if (mode === "preview" || readOnly || huge) return;
       const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
       if (!file) return;
       e.preventDefault();
@@ -989,17 +1005,20 @@ export async function docPage(app: HTMLElement): Promise<void> {
     true,
   );
   onFileDrop(async ({ paths }) => {
-    if (mode === "preview" || readOnly || !paths.length) return;
+    // Markdown 与 .txt 由 Go 侧在新窗口打开（F1.4，main.go 的 newDocWindow），不插入
+    const files = paths.filter((p) => !DOC_FILE.test(p));
+    if (!files.length || cannotInsert()) return;
+    hideBanner("drop");
     try {
-      const rels = await Assets.importDropped(paths);
+      const rels = await Assets.importDropped(files);
       const skipped: string[] = [];
       for (const [i, rel] of rels.entries()) {
-        const name = paths[i]!.split(/[\\/]/).pop()!;
+        const name = files[i]!.split(/[\\/]/).pop()!;
         if (!rel) {
           skipped.push(name); // 读不了、不是图片或太大，其他文件照常插入
           continue;
         }
-        if (/\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i.test(paths[i]!)) await insertImage(rel);
+        if (IMAGE_FILE.test(files[i]!)) await insertImage(rel);
         else if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "text", text: name, marks: [{ type: "link", attrs: { href: rel } }] }).run();
         else source?.insert(`[${name}](${rel.replace(/ /g, "%20")})`);
       }

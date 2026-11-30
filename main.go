@@ -99,6 +99,8 @@ func newDocWindow(d *session.Document) *mygo.Window {
 	links.Harden(w)                 // 第 7 节：导航拦截、新窗口处理、权限拒绝
 	assets.TrackDrops(w)            // 拖入路径登记
 	start.DocumentShown()           // 任何文档窗口出现就关掉启动窗口（F1.12②）
+	// F1.4：拖进来的 Markdown 和 .txt 在新窗口打开（不论预览还是编辑），图片和其他文件由页面插入
+	w.OnFileDrop(func(e *mygo.FileDropEvent) { start.OpenDropped(e.Paths) })
 	return w
 }
 
