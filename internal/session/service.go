@@ -491,9 +491,30 @@ func (s Service) Duplicate(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	e.doc.Duplicate()
+	Duplicate(e.doc)
 	return nil
 }
+
+var (
+	duplicating atomic.Int32
+	// duplicateDoc 建立副本（测试替换）
+	duplicateDoc = func(d *Document) { d.Duplicate() }
+)
+
+// Duplicate 建立文档的副本（菜单「副本」、只读提示条「存储副本…」）。
+//
+// mygo 把副本标为已编辑，newDocWindow 会把它当成从恢复副本重建的文档，显示「已恢复上次未保存的内容」
+// （技术方案 3.3 节 D10）。所以建副本期间先登记，newDocWindow 用 Duplicating 排除。mygo 在 Duplicate 里同步
+// 创建副本的窗口（show 经 onMain 等待窗口回调返回），登记只需覆盖这次调用。恢复副本只在启动时重建，
+// 不会与用户建副本同时发生。
+func Duplicate(d *Document) {
+	duplicating.Add(1)
+	defer duplicating.Add(-1)
+	duplicateDoc(d)
+}
+
+// Duplicating 报告是否正在建立副本（newDocWindow 据此区分副本与从恢复副本重建的文档）。
+func Duplicating() bool { return duplicating.Load() > 0 }
 
 // DiscardRecovered：恢复提示条「丢弃，载入磁盘版本」（技术方案 3.3 节，D10）。
 // 有路径的文档重新读盘；未命名文档标为未编辑后关窗（mygo 随之删除恢复副本）。

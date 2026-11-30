@@ -79,8 +79,8 @@ func main() {
 
 // newDocWindow 创建文档窗口（技术方案 3.3 节）。
 func newDocWindow(d *session.Document) *mygo.Window {
-	// mygo 从恢复副本重建的文档，在这里已是「已编辑」；正常打开的不是（D10）
-	recovered := d.State().Edited
+	// mygo 从恢复副本重建的文档，在这里已是「已编辑」；正常打开的不是（D10）。副本也是已编辑的，按登记排除
+	recovered := d.State().Edited && !session.Duplicating()
 	opts := mygo.WindowOptions{
 		URL:             "/",
 		Width:           880,
@@ -145,7 +145,7 @@ func installMenu() {
 	}
 	menu.Install(menu.Handlers{
 		"save":      docOp(func(d *session.Document) error { return d.Save() }),
-		"duplicate": docOp(func(d *session.Document) error { d.Duplicate(); return nil }),
+		"duplicate": docOp(func(d *session.Document) error { session.Duplicate(d); return nil }),
 		"save-as":   docOp(func(d *session.Document) error { return d.SaveAs("") }),
 		"rename":    docOp(func(d *session.Document) error { return d.Rename("") }),
 		"move-to":   docOp(func(d *session.Document) error { return d.MoveTo("") }),
