@@ -82,6 +82,9 @@ func Check(manual bool) {
 	set(Status{State: "downloading", Version: up.Version})
 	if err := up.Install(ctx, nil); err != nil {
 		set(Status{State: "error", Version: up.Version, Message: err.Error()})
+		if manual { // 手动检查时下载或安装失败：与检查失败一样告诉用户，否则按钮只是悄悄恢复
+			info(l10n.F("LiteMd %s 没有更新成功", up.Version), err.Error())
+		}
 		return
 	}
 	set(Status{State: "ready", Version: up.Version})

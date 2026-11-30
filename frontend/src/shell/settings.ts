@@ -195,7 +195,7 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
           <h2>LiteMd</h2>
           <p class="ver">${t("版本")} ${esc(version)}</p>
           <p class="tagline">${t("一个文件，一个窗口，所见即所得，原文不走样。")}</p>
-          <p class="upd" role="status">${ready ? esc(t("LiteMd {v} 已下载", { v: update.version })) : ""}</p>
+          <p class="upd${update.state === "error" ? " err" : ""}" role="status">${ready ? esc(t("LiteMd {v} 已下载", { v: update.version })) : update.state === "error" ? esc(t("更新没有完成：{msg}", { msg: update.message })) : ""}</p>
           <div class="acts">${btn}<button class="lm-btn" data-act="lic" aria-expanded="${licOpen}" aria-controls="lm-lic">${t("开源许可")}</button></div>
           ${group(
             row("autoUpdate", "自动检查更新", sw("autoUpdate"), t("检查时不上传任何个人数据。")) +

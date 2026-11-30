@@ -217,6 +217,7 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-settings .about .ver { color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; user-select: text; }
 .lm-settings .about .tagline { margin-top: 10px; color: var(--text-color); }
 .lm-settings .about .upd { min-height: 18px; margin-top: 6px; font-size: 12px; color: var(--accent-primary); }
+.lm-settings .about .upd.err { max-width: 420px; color: var(--warning-color, #8d5e00); overflow-wrap: anywhere; user-select: text; }
 .lm-settings .about .acts { display: flex; gap: 8px; margin-top: 6px; }
 /* 更新设置：关于页居中排版里的一组普通设置行，铺满宽度、左对齐 */
 .lm-settings .about .group { align-self: stretch; margin-top: 18px; text-align: left; }

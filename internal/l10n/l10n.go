@@ -77,7 +77,7 @@ var en = map[string]string{
 	"已安装 litemd 命令": "Installed the litemd command", "之后可以在终端用 litemd 文件.md 打开文件。": "You can now open files from Terminal with litemd file.md.",
 	"没有安装命令行工具":  "The command line tool wasn't installed",
 	"当前版本不能自动更新": "This version can't update itself", "开发版本或安装位置不可写时无法自动更新。": "Development builds, or apps installed where they can't write, can't update automatically.",
-	"检查更新失败": "Couldn't check for updates", "LiteMd 已是最新版本": "LiteMd is up to date", "当前版本 %s": "Current version %s",
+	"检查更新失败": "Couldn't check for updates", "LiteMd %s 没有更新成功": "Couldn't update to LiteMd %s", "LiteMd 已是最新版本": "LiteMd is up to date", "当前版本 %s": "Current version %s",
 	"找不到「%s」": "Can't find “%s”", "要用默认应用打开这个文件吗？": "Open this file with its default app?",
 	"要打开网络位置上的这个文件吗？": "Open this file from a network location?",
 	"要显示网络位置上的这个文件吗？": "Show this file from a network location?", "显示": "Show",
