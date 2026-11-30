@@ -15,6 +15,7 @@ export const EN: Record<string, string> = {
   "查找": "Find", "查找内容": "Find", "替换": "Replace", "替换为": "Replace with", "全部替换": "Replace All",
   "上一个": "Previous", "下一个": "Next", "区分大小写": "Match Case", "全词匹配": "Whole Word", "正则表达式": "Regular Expression",
   "无结果": "No results", "关闭查找": "Close Find", "预览模式只能查找。": "Preview mode is find-only.",
+  "只读文件只能查找。": "Read-only files are find-only.",
   // 大纲
   "大纲": "Outline", "收起大纲": "Hide Outline", "文档里还没有标题": "This document has no headings yet",
   // 提示条

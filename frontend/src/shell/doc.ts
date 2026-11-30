@@ -560,7 +560,9 @@ export async function docPage(app: HTMLElement): Promise<void> {
     row.hidden = !findReplace;
     if (findReplace) {
       if (!canReplace()) {
-        row.innerHTML = `<span class="lm-note">${t("预览模式只能查找。")}</span>${readOnly ? "" : `<button class="lm-btn" data-act="mode-wysiwyg">${t("切换到所见即所得")}</button>`}`;
+        // 只读（含超过 20 MB 的只读源码）在任何模式下都不能替换，也切不到所见即所得；否则是在预览里
+        const writable = !readOnly && !huge;
+        row.innerHTML = `<span class="lm-note">${writable ? t("预览模式只能查找。") : t("只读文件只能查找。")}</span>${writable ? `<button class="lm-btn" data-act="mode-wysiwyg">${t("切换到所见即所得")}</button>` : ""}`;
       } else if (!row.querySelector(".lm-rep-in")) {
         row.innerHTML = `<label class="lm-field"><input class="lm-rep-in" placeholder="${t("替换为")}" aria-label="${t("替换为")}"></label>
           <button class="lm-btn" data-act="replace-one">${t("替换")}</button><button class="lm-btn" data-act="replace-all">${t("全部替换")}</button>`;
