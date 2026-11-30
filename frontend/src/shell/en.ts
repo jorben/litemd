@@ -92,7 +92,7 @@ export const EN: Record<string, string> = {
   "更新": "Updates", "自动检查更新": "Check for updates automatically", "检查时不上传任何个人数据。": "No personal data is sent when checking.",
   "数据": "Data", "LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。": "LiteMd has no accounts, collects no usage statistics and never reports crashes automatically.",
   "版本": "Version", "一个文件，一个窗口，所见即所得，原文不走样。": "One file, one window. What you see is what you get, and your text stays as written.",
-  "检查更新": "Check for Updates", "开源许可": "Open Source Licenses",
+  "检查更新": "Check for Updates", "开源许可": "Open Source Licenses", "更新没有完成：{msg}": "The update didn't finish: {msg}",
   "LiteMd 以 Apache-2.0 许可发布。包含的第三方代码：vmark（ISC）、mygo（MIT）、Tiptap / ProseMirror / CodeMirror / KaTeX / Mermaid / unified（MIT）、DOMPurify（Apache-2.0 / MPL-2.0）、highlight.js、golang.org/x/text、golang.org/x/net（BSD-3-Clause）、purego（Apache-2.0）、elkjs（EPL-2.0）。各组件的许可全文如下。":
     "LiteMd is released under the Apache-2.0 license. Third-party code included: vmark (ISC), mygo (MIT), Tiptap / ProseMirror / CodeMirror / KaTeX / Mermaid / unified (MIT), DOMPurify (Apache-2.0 / MPL-2.0), highlight.js, golang.org/x/text, golang.org/x/net (BSD-3-Clause), purego (Apache-2.0), elkjs (EPL-2.0). The full license texts follow.",
   "许可全文载入失败。": "Couldn't load the license texts.",
