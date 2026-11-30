@@ -119,13 +119,7 @@ func Show() {
 		DisableMaximize: true,
 		BackgroundColor: "light-dark(#ffffff, #1e1e1e)",
 	})
-	w.OnFileDrop(func(e *mygo.FileDropEvent) {
-		for _, p := range e.Paths {
-			if IsOpenable(p) {
-				go func(p string) { _, _ = docs.Open(p) }(p)
-			}
-		}
-	})
+	w.OnFileDrop(func(e *mygo.FileDropEvent) { OpenDropped(e.Paths) })
 	if Harden != nil {
 		Harden(w)
 	}
@@ -164,7 +158,17 @@ func Window() *mygo.Window {
 	return win
 }
 
-// IsOpenable：Markdown 扩展名和 .txt 可以从启动窗口拖入打开（PRD 3.2）。
+// OpenDropped 打开拖入窗口的 Markdown 和 .txt 文件，每个一个窗口（启动窗口与文档窗口，PRD F1.4、F1.12）。
+// 其他文件不处理：拖进文档窗口的图片和其他文件由页面插入（F6.3、F6.5）。已打开的文件只聚焦它的窗口。
+func OpenDropped(paths []string) {
+	for _, p := range paths {
+		if IsOpenable(p) {
+			go func(p string) { _, _ = docs.Open(p) }(p)
+		}
+	}
+}
+
+// IsOpenable：Markdown 扩展名和 .txt 可以拖入窗口打开（PRD 3.2）。页面侧用同一列表跳过它们（doc.ts 的 DOC_FILE）。
 func IsOpenable(path string) bool {
 	switch strings.ToLower(filepath.Ext(path)) {
 	case ".md", ".markdown", ".mdown", ".mkd", ".txt":

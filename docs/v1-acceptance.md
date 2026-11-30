@@ -26,7 +26,7 @@
 | F1.1 双击打开 | P0 | 完成（macOS）/ 待手工验证（Windows） | `mygo.config.ts` 的 `fileAssociations`；从 DMG 复制出的 .app 以 `open -a` 带文件启动显示文档（M1） |
 | F1.2 每个文件一个窗口 | P0 | 完成 | 冒烟「同一文件再次打开只聚焦已有窗口」 |
 | F1.3 单实例 | P0 | 完成 | 冒烟「第二个文件在同一进程的新窗口打开」；M0 V1 |
-| F1.4 拖到 Dock / 窗口标题栏 | P1 | 部分完成 | Dock、任务栏由 mygo `OnOpenFile` 投递（与双击同一路径）；启动窗口支持拖入；正文区拖入为插入（F6）。拖到 Dock 待手工验证 |
+| F1.4 拖到 Dock / 窗口标题栏 | P1 | 部分完成 | Dock、任务栏由 mygo `OnOpenFile` 投递（与双击同一路径）；启动窗口支持拖入；文档窗口正文区拖入 Markdown / `.txt` 在新窗口打开，图片和其他文件插入（F6，D17）。拖到 Dock 待手工验证 |
 | F1.5 命令行 | P1 | 完成 | `internal/cli`（含不存在时 `O_EXCL` 创建）测试；macOS「安装命令行工具…」`internal/clitool` |
 | F1.6 新建 / 打开 / 最近 / 关闭 | P0 | 完成 | mygo 菜单角色 `new` `open` `openRecent` `close`（`internal/menu/spec.go`） |
 | F1.7 标题与未保存标记 | P0 | 完成（macOS）/ 待手工验证（Windows `*`） | mygo `NewDocuments` 管理标题与编辑标记 |
@@ -102,7 +102,7 @@
 | F6.2 网络图片可关闭 | P1 | 完成 | 设置「加载网络图片」；关闭时单击由 Go 下载（含 SSRF 防护）后显示 |
 | F6.3 粘贴 / 拖入图片 | P1 | 完成 | 冒烟「图片粘贴保存到 assets/ 并插入引用」；四种目录规则（`internal/assets` 测试） |
 | F6.4 未命名文档粘贴 | P1 | 完成 | 提示条「请先保存文档，再粘贴图片」 |
-| F6.5 拖入非图片文件 | P2 | 完成 | 插入相对路径链接（`internal/assets` 拖放登记） |
+| F6.5 拖入非图片文件 | P2 | 完成 | 插入相对路径链接（`internal/assets` 拖放登记）；Markdown / `.txt` 改为新窗口打开（D17）；预览、只读时用提示条说明 |
 | F6.6 放大与右键菜单 | P2 | 延后 | Go 侧已有 `RevealInFolder`、`CopyPath`，右键菜单与放大查看放到 v1.x |
 | F6.7 缺失图片占位 | P0 | 完成 | 冒烟「缺失图片显示占位与原始路径」，文件不被改动；块级图片在占位下方显示原路径，行内图片显示 alt 并在悬停提示中给出路径 |
 

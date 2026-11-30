@@ -278,7 +278,7 @@ func showIfIdle() {
 - 300 ms 是给恢复副本留的时间（读本地小文件，通常远小于此）。即使极端情况下启动窗口先出现，文档窗口一出来它就会被关掉（规则②），只是闪一下。V7 实测这个时间。
 - 启动窗口是同一个前端包里的路由 `/start`，只引入外壳样式，**不加载 Tiptap、CodeMirror**；窗口选项 `Width: 560, Height: 540, DisableResize: true`，`X`、`Y` 为 0 即居中。
 - 两个按钮调用 `Start.newDocument()` → `docs.New()`、`Start.open()` → `docs.OpenDialog()`；这两个方法检查调用者必须是启动窗口。取消打开对话框时什么都不做，启动窗口保留。
-- 拖入文件：`win.OnFileDrop` → 筛出 Markdown 扩展名和 `.txt` → 逐个 `docs.Open(path)`。
+- 拖入文件：`win.OnFileDrop` → 筛出 Markdown 扩展名和 `.txt` → 逐个 `docs.Open(path)`（`start.OpenDropped`）。文档窗口也注册同一个处理（`newDocWindow`，PRD F1.4、D17），页面的 `onFileDrop` 跳过这些文件，只插入图片和其他文件。
 - 最近打开（F1.12⑤、D16）：`Start.recent()` 取 `mygo.App.RecentDocuments()` 的前 5 个（mygo 在打开、保存时把文件移到最前，已不存在的文件不返回；用户目录缩写为 `~`）；`Start.openRecent(path)` 只接受当前列出的路径，再 `docs.Open`；`Start.clearRecent()` 调 `mygo.App.ClearRecentDocuments()`，与菜单「清除菜单」相同。页面在加载和窗口获得焦点时刷新列表。
 - 启动窗口里的 ⌘N / ⌘O 走菜单的 `RoleNew` / `RoleOpen`，与按钮效果相同。
 - 默认应用提示条：页面加载和窗口获得焦点时调用 `DefaultApp.status()`（第 3.4 节）；能设置（`supported`）且 LiteMd 不是全部 Markdown 扩展名的默认应用时，在窗口顶部显示提示条，「设为默认」调用 `DefaultApp.setDefault()`，「不再提示」把设置 `checkDefaultApp` 改为 false（默认 true）。之后仍可在设置 › 通用里设置。
