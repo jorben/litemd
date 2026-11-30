@@ -90,7 +90,9 @@ export const EN: Record<string, string> = {
   "网络图片": "Network images", "加载文档中的网络图片": "Load network images in documents",
   "关闭后不加载网络图片。已打开的窗口需重新载入。": "When off, network images aren't loaded. Open windows need a reload.",
   "更新": "Updates", "自动检查更新": "Check for updates automatically", "检查时不上传任何个人数据。": "No personal data is sent when checking.",
-  "数据": "Data", "LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。": "LiteMd has no accounts, collects no usage statistics and never reports crashes automatically.",
+  "接收测试版更新": "Get beta updates",
+  "提前体验新功能，可能不够稳定。关闭后不会退回旧版本，下一个正式版发布时再更新。": "Try new features early; betas may be less stable. Turning this off doesn't roll back — you'll update with the next release.",
+  "数据": "Data", "LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。除了网络图片，只在检查更新时联网，可在「关于」中关闭。": "LiteMd has no accounts, collects no usage statistics and never reports crashes automatically. Apart from network images, it only goes online to check for updates, which you can turn off in About.",
   "版本": "Version", "一个文件，一个窗口，所见即所得，原文不走样。": "One file, one window. What you see is what you get, and your text stays as written.",
   "检查更新": "Check for Updates", "开源许可": "Open Source Licenses", "更新没有完成：{msg}": "The update didn't finish: {msg}",
   "LiteMd 以 Apache-2.0 许可发布。包含的第三方代码：vmark（ISC）、mygo（MIT）、Tiptap / ProseMirror / CodeMirror / KaTeX / Mermaid / unified（MIT）、DOMPurify（Apache-2.0 / MPL-2.0）、highlight.js、golang.org/x/text、golang.org/x/net（BSD-3-Clause）、purego（Apache-2.0）、elkjs（EPL-2.0）。各组件的许可全文如下。":

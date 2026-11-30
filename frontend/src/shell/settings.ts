@@ -1,4 +1,5 @@
 // 设置窗口（PRD F10；视觉参照 docs/prototype.html 的设置窗口，布局为分组卡片：左侧名称与说明，右侧控件）。
+// 「隐私」只放网络图片；更新相关（手动检查、自动检查、测试版）集中在「关于」。
 // 改动立即保存并广播给所有窗口；自动保存开关重启后生效（D11），界面语言、按文件记住窗口重启后生效。
 import { DefaultApp, Settings, Update, events, type DefaultStatus, type Status, type View } from "../mygo";
 import { getSettings, setSettings } from "../settings/store";
@@ -180,11 +181,8 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
       }
       case "privacy":
         return (
-          group(
-            row("networkImages", "加载文档中的网络图片", sw("networkImages"), t("关闭后不加载网络图片。已打开的窗口需重新载入。")) +
-            row("autoUpdate", "自动检查更新", sw("autoUpdate"), t("检查时不上传任何个人数据。")),
-          ) +
-          `<div class="note">${svg("check")}<p>${t("LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。")}</p></div>`
+          group(row("networkImages", "加载文档中的网络图片", sw("networkImages"), t("关闭后不加载网络图片。已打开的窗口需重新载入。"))) +
+          `<div class="note">${svg("check")}<p>${t("LiteMd 没有账号，不收集使用统计，也不会自动上报崩溃。除了网络图片，只在检查更新时联网，可在「关于」中关闭。")}</p></div>`
         );
       case "about": {
         const busy = update.state === "checking" || update.state === "downloading";
@@ -199,6 +197,10 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
           <p class="tagline">${t("一个文件，一个窗口，所见即所得，原文不走样。")}</p>
           <p class="upd${update.state === "error" ? " err" : ""}" role="status">${ready ? esc(t("LiteMd {v} 已下载", { v: update.version })) : update.state === "error" ? esc(t("更新没有完成：{msg}", { msg: update.message })) : ""}</p>
           <div class="acts">${btn}<button class="lm-btn" data-act="lic" aria-expanded="${licOpen}" aria-controls="lm-lic">${t("开源许可")}</button></div>
+          ${group(
+            row("autoUpdate", "自动检查更新", sw("autoUpdate"), t("检查时不上传任何个人数据。")) +
+            row("betaUpdates", "接收测试版更新", sw("betaUpdates"), t("提前体验新功能，可能不够稳定。关闭后不会退回旧版本，下一个正式版发布时再更新。")),
+          )}
           <div class="lic" id="lm-lic"${licOpen ? "" : " hidden"}><p>${t("LiteMd 以 Apache-2.0 许可发布。包含的第三方代码：vmark（ISC）、mygo（MIT）、Tiptap / ProseMirror / CodeMirror / KaTeX / Mermaid / unified（MIT）、DOMPurify（Apache-2.0 / MPL-2.0）、highlight.js、golang.org/x/text、golang.org/x/net（BSD-3-Clause）、purego（Apache-2.0）、elkjs（EPL-2.0）。各组件的许可全文如下。")}</p>${
             !licOpen ? ""
             : notices.state === "ready" ? `<pre class="notices" tabindex="0" aria-label="THIRD_PARTY_NOTICES.txt">${esc(notices.text)}</pre>`

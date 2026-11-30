@@ -159,6 +159,8 @@ export interface Settings {
   networkImages: boolean;
   /** F11.4 */
   autoUpdate: boolean;
+  /** 接收测试版（GitHub 上标为 prerelease 的版本）；默认关闭，关闭后不降级，等下一个正式版 */
+  betaUpdates: boolean;
   /** 界面 */
   statusBar: boolean;
   /** 启动窗口在 LiteMd 不是 Markdown 文件的默认应用时显示提示条；点「不再提示」后关闭 */
@@ -207,6 +209,8 @@ export interface View {
   networkImages: boolean;
   /** F11.4 */
   autoUpdate: boolean;
+  /** 接收测试版（GitHub 上标为 prerelease 的版本）；默认关闭，关闭后不降级，等下一个正式版 */
+  betaUpdates: boolean;
   /** 界面 */
   statusBar: boolean;
   /** 启动窗口在 LiteMd 不是 Markdown 文件的默认应用时显示提示条；点「不再提示」后关闭 */

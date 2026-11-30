@@ -142,8 +142,10 @@ The full list is in [docs/keybindings.md](docs/keybindings.md) (in Chinese).
 
 LiteMd checks for updates in the background and verifies each update's
 signature before installing it. No personal data is sent when checking. Turn
-automatic checks off in **Settings → Privacy**, or check by hand with
-**Check for Updates…**.
+automatic checks off in **Settings → About**, or check by hand with
+**Check for Updates…**. To try new features early, turn on **Get beta
+updates** in the same place; turning it off doesn't roll back, and LiteMd
+updates again with the next release.
 
 ## How It Works
 
