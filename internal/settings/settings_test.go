@@ -10,7 +10,7 @@ import (
 func TestDefaults(t *testing.T) {
 	d := Defaults()
 	// PRD 决策：D1 默认预览、D2 自动保存开启、D4 ./assets/、F5.11 拼写检查默认关闭
-	if d.DefaultMode != "preview" || !d.Autosave || d.ImageRule != "assets" || d.SpellCheck || !d.NetworkImages {
+	if d.DefaultMode != "preview" || !d.Autosave || d.ImageRule != "assets" || d.SpellCheck || !d.NetworkImages || d.BetaUpdates {
 		t.Fatalf("%+v", d)
 	}
 }
@@ -20,7 +20,7 @@ func TestDecodeFillsMissingAndFixesInvalid(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if s.Theme != "dark" || s.DefaultMode != "preview" || s.TabWidth != 4 || s.FontScale != 1 || !s.Autosave || s.ImageRule != "assets" || !s.CheckDefaultApp {
+	if s.Theme != "dark" || s.DefaultMode != "preview" || s.TabWidth != 4 || s.FontScale != 1 || !s.Autosave || s.ImageRule != "assets" || !s.CheckDefaultApp || s.BetaUpdates {
 		t.Fatalf("%+v", s)
 	}
 	if _, err := Decode([]byte("{broken")); err == nil {

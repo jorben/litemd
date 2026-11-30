@@ -57,8 +57,9 @@ func main() {
 		NoUntitled:    true,                    // F1.9 / D7：不自动新建，显示启动窗口
 	})
 	cli.Install(func(p string) error { _, err := docs.Open(p); return err }, start.Expect) // F1.5
-	update.Install(func() bool { return settings.Default.Get().AutoUpdate })               // F11.4
-	start.Install(docs)                                                                    // F1.12
+	// F11.4：自动检查更新、接收测试版更新
+	update.Install(func() bool { return settings.Default.Get().AutoUpdate }, func() bool { return settings.Default.Get().BetaUpdates })
+	start.Install(docs) // F1.12
 	session.OpenPath = func(p string) error { _, err := docs.Open(p); return err }
 	installMenu()
 	mygo.BindAs("Session", session.Service{})
