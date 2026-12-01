@@ -22,8 +22,11 @@
  */
 
 import { Node } from "@tiptap/core";
+import type { DOMOutputSpec } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
 import { TextSelection } from "@tiptap/pm/state";
+import type { Content } from "mdast";
+import { parseInlineMarkdown } from "@/utils/markdownPipeline/inlineParser";
 import { blockInsertPos } from "../shared/blockInsertPos";
 import { wrapSpannedBlocks } from "../shared/wrapBlocks";
 import { sourceLineAttr } from "../shared/sourceLineAttr";
@@ -62,6 +65,61 @@ function createAlertBlockNode(state: EditorState, alertType: AlertType) {
   return nodeType.create({ alertType }, [paragraphType.create()]);
 }
 
+function normalizeAlertStyle(value: unknown): "container" | null {
+  return value === "container" ? "container" : null;
+}
+
+function normalizeAlertTitle(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeFenceLength(value: unknown): number | null {
+  const num = typeof value === "number" ? value : typeof value === "string" ? Number.parseInt(value, 10) : NaN;
+  return Number.isInteger(num) && num > 3 ? num : null;
+}
+
+type DomSpecChild = string | DOMOutputSpec;
+
+/** Convert parsed inline MDAST nodes for a custom container title into safe DOMOutputSpecs. */
+function inlineMdastToDomSpecs(nodes: readonly Content[]): DomSpecChild[] {
+  const out: DomSpecChild[] = [];
+  for (const node of nodes) {
+    switch (node.type) {
+      case "text":
+        if (node.value) out.push(node.value);
+        break;
+      case "inlineCode":
+        out.push(["code", {}, node.value]);
+        break;
+      case "strong":
+        out.push(["strong", {}, ...inlineMdastToDomSpecs(node.children as Content[])]);
+        break;
+      case "emphasis":
+        out.push(["em", {}, ...inlineMdastToDomSpecs(node.children as Content[])]);
+        break;
+      case "delete":
+        out.push(["s", {}, ...inlineMdastToDomSpecs(node.children as Content[])]);
+        break;
+      default:
+        if ("children" in node && Array.isArray(node.children)) {
+          out.push(...inlineMdastToDomSpecs(node.children as Content[]));
+        } else if ("value" in node && typeof node.value === "string") {
+          out.push(node.value);
+        }
+        break;
+    }
+  }
+  return out;
+}
+
+function renderAlertTitleContent(alertType: AlertType, title: string | null): DomSpecChild {
+  if (!title) return alertType;
+  const specs = inlineMdastToDomSpecs(parseInlineMarkdown(title));
+  return ["span", { class: "alert-title-text" }, ...(specs.length > 0 ? specs : [title])];
+}
+
 export const alertBlockExtension = Node.create({
   name: "alertBlock",
   group: "block",
@@ -81,6 +139,33 @@ export const alertBlockExtension = Node.create({
           return { "data-alert-type": normalizeAlertType(attributes.alertType) };
         },
       },
+      alertStyle: {
+        default: null,
+        parseHTML: (element) =>
+          normalizeAlertStyle((element as HTMLElement).getAttribute("data-alert-style")),
+        renderHTML: (attributes) => {
+          const style = normalizeAlertStyle(attributes.alertStyle);
+          return style ? { "data-alert-style": style } : {};
+        },
+      },
+      title: {
+        default: null,
+        parseHTML: (element) =>
+          normalizeAlertTitle((element as HTMLElement).getAttribute("data-alert-title")),
+        renderHTML: (attributes) => {
+          const title = normalizeAlertTitle(attributes.title);
+          return title ? { "data-alert-title": title } : {};
+        },
+      },
+      fenceLength: {
+        default: null,
+        parseHTML: (element) =>
+          normalizeFenceLength((element as HTMLElement).getAttribute("data-alert-fence-length")),
+        renderHTML: (attributes) => {
+          const len = normalizeFenceLength(attributes.fenceLength);
+          return len ? { "data-alert-fence-length": String(len) } : {};
+        },
+      },
     };
   },
 
@@ -90,13 +175,14 @@ export const alertBlockExtension = Node.create({
 
   renderHTML({ node, HTMLAttributes }) {
     const alertType = normalizeAlertType(node.attrs.alertType);
+    const customTitle = normalizeAlertTitle(node.attrs.title);
     return [
       "div",
       {
         ...HTMLAttributes,
         class: `alert-block alert-${alertType.toLowerCase()}`,
       },
-      ["div", { class: "alert-title", contenteditable: "false" }, alertType],
+      ["div", { class: "alert-title", contenteditable: "false" }, renderAlertTitleContent(alertType, customTitle)],
       ["div", { class: "alert-content" }, 0],
     ];
   },

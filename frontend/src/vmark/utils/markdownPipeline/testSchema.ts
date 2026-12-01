@@ -85,7 +85,12 @@ export const testSchema = new Schema({
       group: "block",
     },
     alertBlock: {
-      attrs: { alertType: { default: "NOTE" } },
+      attrs: {
+        alertType: { default: "NOTE" },
+        alertStyle: { default: null },
+        title: { default: null },
+        fenceLength: { default: null },
+      },
       content: "block+",
       group: "block",
     },

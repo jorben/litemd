@@ -59,7 +59,13 @@ import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import remarkFrontmatter from "remark-frontmatter";
 import type { Root } from "mdast";
-import { LITEMD_CUSTOM_INLINE, remarkCustomInline, remarkDetailsBlock, tocToMarkdown } from "./plugins"; // litemd: D13
+import {
+  LITEMD_CUSTOM_INLINE,
+  remarkContainerAlert,
+  remarkCustomInline,
+  remarkDetailsBlock,
+  tocToMarkdown,
+} from "./plugins"; // litemd: D13
 import { handleHtml, handleImage, handleLink, blankLinesJoin } from "./serializerHandlers";
 import { listInterruptJoin } from "./listInterruptJoin";
 import { listItemGapJoin } from "./listItemGapJoin";
@@ -141,7 +147,8 @@ export function createSerializerProcessor(hardBreak: HardBreakSpelling, root?: u
     // litemd: D13 — 不注册 remarkWikiLinks；remarkCustomInline 只启用 ==高亮==（与解析器一致），
     // 否则普通文本里的 `[[` `^` `++` 会被当作语法字符转义，改写用户原文
     .use(remarkCustomInline, LITEMD_CUSTOM_INLINE)
-    .use(remarkDetailsBlock);
+    .use(remarkDetailsBlock)
+    .use(remarkContainerAlert);
 }
 
 const cachedSerializers = new Map<HardBreakSpelling, ReturnType<typeof createSerializerProcessor>>();

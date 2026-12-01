@@ -49,7 +49,7 @@ import type {
   ThematicBreak,
 } from "mdast";
 import type { Math } from "mdast-util-math";
-import type { Toc, Yaml } from "./types";
+import type { Alert, Toc, Yaml } from "./types";
 export type PmToMdastNode = Content | ListItem;
 
 export interface PmToMdastContext {
@@ -109,24 +109,47 @@ export function convertBlockquote(context: PmToMdastContext, node: PMNode): Bloc
   return { type: "blockquote", children };
 }
 
-export function convertAlertBlock(context: PmToMdastContext, node: PMNode): Blockquote {
+export function convertAlertBlock(context: PmToMdastContext, node: PMNode): Blockquote | Alert {
   const alertType = String(node.attrs.alertType ?? "NOTE").toUpperCase();
-  const children: BlockContent[] = [
-    { type: "paragraph", children: [{ type: "text", value: `[!${alertType}]` }] },
-  ];
+  const bodyChildren: BlockContent[] = [];
 
   node.forEach((child) => {
     const converted = context.convertNode(child);
     if (converted) {
       if (Array.isArray(converted)) {
-        children.push(...(converted as BlockContent[]));
+        bodyChildren.push(...(converted as BlockContent[]));
       } else {
-        children.push(converted as BlockContent);
+        bodyChildren.push(converted as BlockContent);
       }
     }
   });
 
-  return { type: "blockquote", children };
+  if (node.attrs.alertStyle === "container") {
+    const title =
+      typeof node.attrs.title === "string" && node.attrs.title.trim()
+        ? node.attrs.title.trim()
+        : undefined;
+    const fenceLength =
+      typeof node.attrs.fenceLength === "number" && node.attrs.fenceLength > 3
+        ? node.attrs.fenceLength
+        : undefined;
+    return {
+      type: "alert",
+      alertType: alertType as Alert["alertType"],
+      style: "container",
+      ...(title ? { title } : {}),
+      ...(fenceLength ? { fenceLength } : {}),
+      children: bodyChildren,
+    };
+  }
+
+  return {
+    type: "blockquote",
+    children: [
+      { type: "paragraph", children: [{ type: "text", value: `[!${alertType}]` }] },
+      ...bodyChildren,
+    ],
+  };
 }
 
 export function convertList(context: PmToMdastContext, node: PMNode, ordered: boolean): List {
