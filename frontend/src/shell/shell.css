@@ -30,6 +30,9 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-divider { background: var(--border-color); }
 .lm-rich .editor-content { padding: 28px 48px 120px; box-sizing: border-box; }
 .lm-rich .tiptap-editor { max-width: var(--editor-width, 44em); }
+/* vmark 的 height:100% 会把编辑器钉成视口高，长文溢出时滚动容器的 padding-bottom 落在盒子底而非末行下方（实测留白为 0）；
+   改为随内容增高、短文仍撑满窗格，底部 120px 才真正生效（预览 / 所见即所得 / 分屏预览侧） */
+.lm-rich .tiptap-editor, .lm-rich .tiptap-editor > div { height: auto; flex: 1 0 auto; }
 .lm-rich .ProseMirror { outline: none; }
 .lm-source { overflow: hidden; }
 .lm-source .cm-editor { height: 100%; background: var(--bg-color); color: var(--text-color); }
