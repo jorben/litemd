@@ -31,6 +31,8 @@ export function cleanClone(root: HTMLElement): HTMLElement {
     }
     if (el instanceof HTMLInputElement) el.disabled = true;
   });
+  // 导出时正选中的图片、分隔线不带选中样式
+  c.querySelectorAll(".ProseMirror-selectednode").forEach((el) => el.classList.remove("ProseMirror-selectednode"));
   c.removeAttribute("contenteditable");
   return c;
 }

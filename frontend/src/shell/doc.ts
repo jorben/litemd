@@ -10,7 +10,9 @@ import { SourceEditor } from "../editor/source";
 import { PageSync } from "../sync/pageSync";
 import { host, onHostCommand, realHost, toBase64 } from "../host";
 import { getSettings, setSettings, type PageSettings } from "../settings/store";
+import { NodeSelection } from "@tiptap/pm/state";
 import { useLinkCreatePopupStore } from "@/stores/linkCreatePopupStore";
+import { bindHostPopups } from "@/plugins/shared/hostPopups";
 import { bindHostSettings } from "@/plugins/shared/hostSettings";
 import { MATH_BLOCK_LANGUAGE } from "@/utils/markdownPipeline/mdastBlockConverters";
 import { applyAppearance, stepFont, watchSystemTheme } from "./theme";
@@ -19,6 +21,7 @@ import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
 import { countWords, sourceHeadings } from "./text";
 import { buildExportHtml } from "./exportHtml";
 import { CaretHint, type FormatChain } from "./caretFormat";
+import { ImagePopup } from "./imagePopup";
 import { applyLanguage, isEnglish, t } from "./i18n";
 import { errorText, isNeedSave } from "./errors";
 
@@ -101,6 +104,8 @@ export async function docPage(app: HTMLElement): Promise<void> {
   let toolbarRaf = 0;
   // 光标格式轻提示：左侧块标签 + 底栏行内格式文字（随浮动格式栏同一帧刷新）
   let caretHint: CaretHint | null = null;
+  let imagePopup: ImagePopup | null = null;
+  let previewDblEnterAt = 0;
   let fmtText = "";
   let fmtTitle = "";
   let splitTimer = 0;
@@ -206,6 +211,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
 
   async function setMode(next: Mode, initial = false): Promise<void> {
     if (!allowed(next) || (next === mode && !initial)) return;
+    imagePopup?.close();
     const ratio = initial ? fsState.scroll || 0 : scrollRatio();
     if (!initial) await sync.push(); // 离开前推送未同步的编辑（5.2）
     const prev = mode;
@@ -397,6 +403,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     await reloadContent();
   }
   async function reloadContent(): Promise<void> {
+    imagePopup?.close();
     const c = await Session.content();
     text = c.text;
     rich.load(c.text);
@@ -814,7 +821,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     renderCaretHint();
     const v = rich.editor.view;
     const sel = v.state.selection;
-    const show = mode === "wysiwyg" && v.hasFocus() && !sel.empty && sel.$from.parent.inlineContent && sel.$from.parent.type.name !== "codeBlock";
+    const show = mode === "wysiwyg" && v.hasFocus() && !sel.empty && !(sel instanceof NodeSelection) && sel.$from.parent.inlineContent && sel.$from.parent.type.name !== "codeBlock";
     if (!show) {
       toolbar?.remove();
       toolbar = null;
@@ -853,10 +860,15 @@ export async function docPage(app: HTMLElement): Promise<void> {
       btn.setAttribute("aria-pressed", String(on));
     });
   }
-  richScroll.addEventListener("scroll", () => toolbar && renderToolbar(), { passive: true });
+  richScroll.addEventListener("scroll", () => {
+    imagePopup?.close();
+    if (toolbar) renderToolbar();
+  }, { passive: true });
   rich.editor.on("blur", () => setTimeout(renderToolbar, 0));
   rich.editor.on("focus", scheduleToolbar);
   caretHint = new CaretHint(richScroll, rich.editor);
+  imagePopup = new ImagePopup(rich.editor, () => mode === "wysiwyg" && Date.now() - previewDblEnterAt > 400);
+  bindHostPopups({ openMediaPopup: (req) => imagePopup?.open(req) });
   // 图片加载、字号、窗口与大纲开合都会挪动正文：重新定位块标签
   const caretResize = new ResizeObserver(scheduleToolbar);
   caretResize.observe(richScroll);
@@ -937,6 +949,12 @@ export async function docPage(app: HTMLElement): Promise<void> {
     "keydown",
     (e) => {
       if (e.isComposing || e.keyCode === 229) return;
+      if (e.key === "Escape" && imagePopup?.isOpen) {
+        e.preventDefault();
+        imagePopup.close();
+        rich.editor.commands.focus();
+        return;
+      }
       if (e.key === "Escape" && findState().isOpen) {
         e.preventDefault();
         closeFind();
@@ -997,6 +1015,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     // 内嵌 HTML 有自己的双击（切到源码，HtmlNodeView）
     if ((e.target as HTMLElement).closest(".html-preview-block, .html-preview-inline")) return;
     e.preventDefault();
+    previewDblEnterAt = Date.now();
     const pos = rich.editor.view.posAtCoords({ left: e.clientX, top: e.clientY });
     void setMode("wysiwyg").then(() => {
       if (pos) rich.editor.chain().focus().setTextSelection(pos.pos).run();

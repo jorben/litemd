@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
-import { TextSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { WysiwygEditor } from "../editor/wysiwyg";
-import { blockChain, blockLabel, inlineMarks } from "./caretFormat";
+import { blockChain, blockLabel, inlineMarks, selectionBlockChain } from "./caretFormat";
 import { setSettings } from "../settings/store";
 
 const editors: WysiwygEditor[] = [];
@@ -69,5 +69,33 @@ describe("光标格式轻提示", () => {
     expect(at("用 `inline` 代码", "nli").marks).toEqual(["行内代码"]);
     expect(at("~~删掉的字~~", "掉的").marks).toEqual(["删除线"]);
     expect(at("纯文本", "文本").marks).toEqual([]);
+  });
+
+  it("选中分隔线和图片时，样式链包含节点类型", () => {
+    const selectNode = (text: string, typeName: string) => {
+      const el = document.createElement("div");
+      document.body.appendChild(el);
+      const ed = new WysiwygEditor({ element: el, text, editable: true });
+      editors.push(ed);
+      const { state } = ed.editor.view;
+      let pos = -1;
+      state.doc.descendants((node, p) => {
+        if (pos < 0 && node.type.name === typeName) {
+          pos = p;
+          return false;
+        }
+        return pos < 0;
+      });
+      expect(pos).toBeGreaterThanOrEqual(0);
+      ed.editor.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+      return selectionBlockChain(ed.editor.state.selection);
+    };
+
+    expect(selectNode("上文\n\n---\n\n下文", "horizontalRule")).toEqual(["分隔线"]);
+    expect(selectNode("> ---", "horizontalRule")).toEqual(["引用", "分隔线"]);
+    expect(selectNode("![图](a.png)", "block_image")).toEqual(["图片"]);
+    expect(selectNode("- ![图](a.png)", "block_image")).toEqual(["无序列表", "图片"]);
+    expect(selectNode("文字 ![图](a.png) 文字", "image")).toEqual(["图片"]);
+    expect(selectNode("> 文字 ![图](a.png) 文字", "image")).toEqual(["引用", "图片"]);
   });
 });

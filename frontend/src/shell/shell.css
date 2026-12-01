@@ -268,6 +268,25 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 /* 关闭网络图片时（F6.2）：网络图片显示为可点击的占位 */
 img[src^="http"]:not([data-lm-loaded]) { cursor: pointer; min-width: 48px; min-height: 32px; }
 
+/* 所见即所得中选中图片、分隔线（NodeSelection）：vmark 的选中样式是一像素灰边（行内图片只有下划线），
+   分隔线没有选中样式，选中后看不出来。只在可编辑时显示，切回预览也不残留 vmark 原有边框。 */
+.lm-doc .ProseMirror[contenteditable="true"] .block-image.ProseMirror-selectednode img,
+.lm-doc .ProseMirror[contenteditable="true"] img.inline-image.ProseMirror-selectednode {
+  outline: 2px solid var(--primary-color); outline-offset: 2px; border-bottom-color: transparent;
+}
+.lm-doc .ProseMirror:not([contenteditable="true"]) :is(.block-image.ProseMirror-selectednode img, img.inline-image.ProseMirror-selectednode) {
+  border-color: transparent;
+}
+.lm-doc .ProseMirror[contenteditable="true"] hr.ProseMirror-selectednode {
+  background-color: var(--primary-color); box-shadow: 0 0 0 4px var(--selection-color); border-radius: 1px;
+}
+/* 分隔线只有 2px 高，几乎点不中：可编辑时用伪元素把点击区域上下各扩 0.5em（落在原有的 1em 外边距里，不改版式，不影响内嵌 HTML） */
+.lm-doc .ProseMirror[contenteditable="true"] hr:not(.html-preview-block hr) { position: relative; overflow: visible; cursor: pointer; }
+.lm-doc .ProseMirror[contenteditable="true"] hr:not(.html-preview-block hr)::before { content: ""; position: absolute; inset: -0.5em 0; }
+/* 图片编辑浮层（双击图片弹出，复用 .media-popup 样式） */
+.lm-img-popup .media-popup-src { flex: 1; min-width: 0; width: auto; }
+.lm-img-popup .media-popup-row + .media-popup-row { border-top: 1px solid var(--border-color); padding-top: var(--space-1); }
+
 /* 表格宽度（参照原型 .md table）：最宽到正文宽度，单元格内换行；只有不可断开的内容才横向滚动。
    vmark 默认 width: max-content 让多数表格都成为横向滚动区，WebKit 为每个滚动区分配整块合成层，
    100 KB 文档的窗口因此多占约 60 MB 图形内存（NF3，v1 性能测量发现）。 */

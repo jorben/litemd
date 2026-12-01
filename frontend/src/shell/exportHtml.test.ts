@@ -49,4 +49,10 @@ describe("导出 HTML（F8，第 7 节）", () => {
     expect(html).toContain('src="https://img.example/a.png"');
     expect(html).toContain('src="http://img.example/b.png"');
   });
+  it("导出时去掉正选中节点的 ProseMirror-selectednode 类名", () => {
+    const d = document.createElement("div");
+    d.innerHTML = `<hr class="ProseMirror-selectednode"><figure class="block-image ProseMirror-selectednode"><img src="a.png"></figure>`;
+    const c = cleanClone(d);
+    expect(c.querySelector(".ProseMirror-selectednode")).toBeNull();
+  });
 });

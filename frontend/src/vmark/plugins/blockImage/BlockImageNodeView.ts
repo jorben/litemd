@@ -112,7 +112,11 @@ export class BlockImageNodeView implements NodeView {
     });
   };
 
-  private handleClick = (_e: MouseEvent) => {
+  private handleClick = (e: MouseEvent) => {
+    // litemd: 预览 / 分屏预览不可编辑，双击不弹出图片编辑浮层
+    if (!this.editor.isEditable) return;
+    e.preventDefault();
+    e.stopPropagation();
     selectMediaNode(this.editor, this.getPos);
 
     const pos = this.getPos();
@@ -253,13 +257,8 @@ export class BlockImageNodeView implements NodeView {
     this.dom.removeEventListener("dblclick", this.handleClick);
   }
 
-  stopEvent(event: Event): boolean {
-    if (event.type === "mousedown" || event.type === "click") {
-      const target = event.target as HTMLElement;
-      return target === this.img || target === this.dom;
-    }
-    return false;
-  }
+  // litemd: 不再拦截 mousedown/click（vmark 原有 stopEvent 对图片返回 true）。拦截后 ProseMirror 收不到点击，
+  // 单击图片不会选中它，图片无法删除、剪切或拖动；交给 ProseMirror 后单击即选中整张图片（NodeSelection）。
 
   selectNode(): void {
     this.dom.classList.add("ProseMirror-selectednode");
