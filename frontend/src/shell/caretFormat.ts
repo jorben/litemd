@@ -1,29 +1,46 @@
 // 光标格式轻提示：所见即所得中，在正文左侧留白标出光标所在块的类型（H1–H6、引用、列表等），
-// 行内格式（加粗、链接等）交给底栏显示。只是叠在滚动容器上的一个浮层，不进文档、不加 decoration，
+// 底栏显示完整的样式链（块由外到内，再接加粗、链接等行内格式）。只是叠在滚动容器上的一个浮层，不进文档、不加 decoration，
 // 不影响选区、输入法和写回。
 import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
 import { t } from "./i18n";
 
-/** 光标所在最内层的「主要块」的标签；普通正文段落返回 null。depth 是该块所在层级。 */
-export function blockLabel($pos: ResolvedPos): { label: string; depth: number } | null {
-  for (let d = $pos.depth; d > 0; d--) {
-    const node = $pos.node(d);
-    switch (node.type.name) {
-      case "heading": return { label: `H${node.attrs.level as number}`, depth: d };
-      case "codeBlock": return { label: t("代码块"), depth: d };
-      case "table": return { label: t("表格"), depth: d };
-      case "blockquote": return { label: t("引用"), depth: d };
-      case "alertBlock": return { label: t("提示块"), depth: d };
-      case "detailsBlock": return { label: t("折叠块"), depth: d };
-      case "listItem": {
-        if (node.attrs.checked != null) return { label: t("任务列表"), depth: d };
-        const list = $pos.node(d - 1).type.name;
-        return { label: list === "orderedList" ? t("有序列表") : t("无序列表"), depth: d };
-      }
-    }
+export interface BlockStep {
+  label: string;
+  depth: number;
+}
+
+/** 单个节点的块标签；不是「主要块」（段落、列表容器、表格行与单元格等）返回 null。 */
+function nodeLabel($pos: ResolvedPos, d: number): string | null {
+  const node = $pos.node(d);
+  switch (node.type.name) {
+    case "heading": return `H${node.attrs.level as number}`;
+    case "codeBlock": return t("代码块");
+    case "table": return t("表格");
+    case "blockquote": return t("引用");
+    case "alertBlock": return t("提示块");
+    case "detailsBlock": return t("折叠块");
+    // 列表按列表项计一层：嵌套列表会显示为「无序列表 › 无序列表」
+    case "listItem":
+      if (node.attrs.checked != null) return t("任务列表");
+      return $pos.node(d - 1).type.name === "orderedList" ? t("有序列表") : t("无序列表");
   }
   return null;
+}
+
+/** 光标所在位置由外到内的块样式链，例如 [引用, 无序列表, H2]；普通正文段落为空数组。 */
+export function blockChain($pos: ResolvedPos): BlockStep[] {
+  const out: BlockStep[] = [];
+  for (let d = 1; d <= $pos.depth; d++) {
+    const label = nodeLabel($pos, d);
+    if (label) out.push({ label, depth: d });
+  }
+  return out;
+}
+
+/** 光标所在最内层的「主要块」；普通正文段落返回 null。 */
+export function blockLabel($pos: ResolvedPos): BlockStep | null {
+  return blockChain($pos).at(-1) ?? null;
 }
 
 const MARKS: Array<[string, string]> = [["bold", "加粗"], ["italic", "斜体"], ["strike", "删除线"], ["code", "行内代码"], ["link", "链接"]];
@@ -35,7 +52,13 @@ export function inlineMarks(editor: Editor): string[] {
 
 const GAP = 12; // 标签右边缘与正文左边缘的距离
 
-/** 左侧块标签浮层。update() 返回底栏要显示的文字（块标签放不下时并入底栏）。 */
+/** 底栏的样式链：块由外到内，再接行内格式。 */
+export interface FormatChain {
+  blocks: string[];
+  marks: string[];
+}
+
+/** 左侧块标签浮层；update() 同时返回底栏要显示的完整样式链。 */
 export class CaretHint {
   private tag: HTMLElement;
 
@@ -46,24 +69,14 @@ export class CaretHint {
     scroll.appendChild(this.tag);
   }
 
-  update(show: boolean): string {
-    if (!show) {
-      this.hide();
-      return "";
-    }
-    const view = this.editor.view;
-    const $head = view.state.selection.$head;
-    const marks = inlineMarks(this.editor);
-    const block = $head.parent.isTextblock ? blockLabel($head) : null;
-    if (!block) {
-      this.hide();
-      return marks.join(" · ");
-    }
-    if (!this.place(block.label, $head, block.depth)) {
-      this.hide();
-      return [block.label, ...marks].join(" · ");
-    }
-    return marks.join(" · ");
+  /** showTag：是否显示左侧标签（需编辑器有焦点）；showChain：是否计算底栏样式链。 */
+  update(showTag: boolean, showChain: boolean): FormatChain | null {
+    const $head = this.editor.state.selection.$head;
+    const chain = blockChain($head);
+    const inner = $head.parent.isTextblock ? chain.at(-1) : undefined;
+    if (!showTag || !inner || !this.place(inner.label, $head, inner.depth)) this.hide();
+    if (!showChain) return null;
+    return { blocks: chain.map((b) => b.label), marks: inlineMarks(this.editor) };
   }
 
   private place(label: string, $head: ResolvedPos, depth: number): boolean {

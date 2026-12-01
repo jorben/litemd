@@ -7,7 +7,7 @@ export const EN: Record<string, string> = {
   "已删除": "Deleted", "已导出": "Exported", "{n} 字": "{n} words", "{n} 个字符 · 约 {m} 分钟读完": "{n} characters · about {m} min read",
   "切换到所见即所得": "Switch to WYSIWYG",
   // 光标格式提示
-  "光标处的格式": "Format at cursor", "代码块": "Code", "表格": "Table", "引用": "Quote", "提示块": "Callout",
+  "光标处的格式：{chain}": "Format at cursor: {chain}", "代码块": "Code", "表格": "Table", "引用": "Quote", "提示块": "Callout",
   "折叠块": "Details", "任务列表": "Tasks", "有序列表": "Numbered", "无序列表": "Bullets",
   // 启动窗口
   "新建": "New", "打开…": "Open…", "也可以把 .md 文件拖到这里": "Or drop a .md file here",

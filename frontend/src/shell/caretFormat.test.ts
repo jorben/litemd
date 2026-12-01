@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { TextSelection } from "@tiptap/pm/state";
 import { WysiwygEditor } from "../editor/wysiwyg";
-import { blockLabel, inlineMarks } from "./caretFormat";
+import { blockChain, blockLabel, inlineMarks } from "./caretFormat";
+import { setSettings } from "../settings/store";
 
 const editors: WysiwygEditor[] = [];
+beforeAll(() => setSettings({ language: "zh-Hans" })); // 断言用中文文案
 afterEach(() => {
   for (const ed of editors.splice(0)) ed.editor.destroy();
   document.body.innerHTML = "";
@@ -26,7 +28,8 @@ function at(text: string, needle: string) {
   });
   expect(pos).toBeGreaterThan(0);
   ed.editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)));
-  return { block: blockLabel(ed.editor.state.selection.$head)?.label ?? null, marks: inlineMarks(ed.editor) };
+  const $head = ed.editor.state.selection.$head;
+  return { block: blockLabel($head)?.label ?? null, chain: blockChain($head).map((b) => b.label), marks: inlineMarks(ed.editor) };
 }
 
 describe("光标格式轻提示", () => {
@@ -47,6 +50,15 @@ describe("光标格式轻提示", () => {
     expect(at("> ## 引用中的标题", "标题").block).toBe("H2");
     expect(at("```js\nconst abc = 1;\n```", "abc").block).toBe("代码块");
     expect(at("| 表头 | B |\n| --- | --- |\n| 单元 | 2 |", "单元").block).toBe("表格");
+  });
+
+  it("样式链由外到内列出全部块层级", () => {
+    expect(at("正文", "正文").chain).toEqual([]);
+    expect(at("## 标题", "标题").chain).toEqual(["H2"]);
+    expect(at("> - 引用中的列表", "列表").chain).toEqual(["引用", "无序列表"]);
+    expect(at("- 外层\n  1. 内层项", "内层").chain).toEqual(["无序列表", "有序列表"]);
+    expect(at("> ## 引用中的标题", "标题").chain).toEqual(["引用", "H2"]);
+    expect(at("- | 表头 | B |\n  | --- | --- |\n  | 单元 | 2 |", "单元").chain).toEqual(["无序列表", "表格"]);
   });
 
   it("行内格式按固定顺序列出", () => {
