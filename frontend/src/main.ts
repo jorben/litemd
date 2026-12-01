@@ -2,6 +2,7 @@
 import "@/styles/index.css";
 import "@/components/Editor/editor.css";
 import "@/styles/popup-shared.css";
+import "@/styles/overlay-shared.css"; // .vm-menu：表格右键菜单、图表导出菜单的底板
 import "@/styles/button-shared.css";
 import "@/styles/input-shared.css";
 import "@/styles/icon-button-shared.css";
