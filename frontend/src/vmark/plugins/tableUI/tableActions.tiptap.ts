@@ -19,7 +19,7 @@ import type { EditorView } from "@tiptap/pm/view";
 import type { Node, ResolvedPos } from "@tiptap/pm/model";
 import { addColumnAfter, addColumnBefore, addRowAfter, addRowBefore, deleteColumn, deleteRow } from "@tiptap/pm/tables";
 import type { Selection } from "@tiptap/pm/state";
-import { isWrapperFitToWidth, toggleWrapperFitToWidth } from "@/plugins/shared/tableFitToWidth";
+import { isWrapperFitToWidth, isWrapperNaturalWidth, toggleWrapperFitToWidth, toggleWrapperNaturalWidth } from "@/plugins/shared/tableFitToWidth";
 import { tableActionsError } from "@/utils/debug";
 
 type SelectionConstructor = {
@@ -340,6 +340,21 @@ export function toggleFitToWidth(view: EditorView): boolean {
   const wrapper = getTableScrollWrapper(view);
   if (!wrapper) return false;
   toggleWrapperFitToWidth(wrapper);
+  view.focus();
+  return true;
+}
+
+/** litemd: check if the current table is switched back to its natural width. */
+export function isCurrentTableNaturalWidth(view: EditorView): boolean {
+  const wrapper = getTableScrollWrapper(view);
+  return wrapper ? isWrapperNaturalWidth(wrapper) : false;
+}
+
+/** litemd: toggle the current table between full width (the default) and its natural width. */
+export function toggleNaturalWidth(view: EditorView): boolean {
+  const wrapper = getTableScrollWrapper(view);
+  if (!wrapper) return false;
+  toggleWrapperNaturalWidth(wrapper);
   view.focus();
   return true;
 }

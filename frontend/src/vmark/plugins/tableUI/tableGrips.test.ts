@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CellSelection } from "@tiptap/pm/tables";
 import i18n from "@/i18n";
+import { bindHostSettings, resetHostSettings } from "@/plugins/shared/hostSettings";
 import { WysiwygEditor } from "../../../editor/wysiwyg";
 
 const TABLE = "| a | b | c |\n|---|---|---|\n| 1 | 2 | 3 |\n| 4 | 5 | 6 |\n";
@@ -61,6 +62,7 @@ afterEach(() => {
   document.body.innerHTML = "";
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+  resetHostSettings();
 });
 
 describe("表格行列手柄", () => {
@@ -177,5 +179,40 @@ describe("表格行列手柄", () => {
       expect(menuLabels()).toContain(t("insertRowAbove"));
       resolve();
     }));
+  });
+});
+
+/** 右键单元格，打开完整的表格菜单（菜单引用在插件视图创建后的微任务里登记）。 */
+async function rightClick(ed: WysiwygEditor, row: number, col: number) {
+  const view = ed.editor.view;
+  ed.editor.commands.setTextSelection(view.posAtDOM(cell(ed, row, col), 0));
+  await Promise.resolve();
+  cell(ed, row, col).dispatchEvent(new MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: 5, clientY: 5 }));
+}
+
+describe("表格宽度：默认全宽，右键菜单单表切换", () => {
+  it("外壳默认全宽：菜单提供「自然宽度」，点后切换，再次打开显示「适应宽度」，文档不变", async () => {
+    bindHostSettings({ tableFitToWidth: () => true });
+    const ed = make(TABLE);
+    const wrapper = ed.editor.view.dom.querySelector<HTMLElement>(".table-scroll-wrapper")!;
+    await rightClick(ed, 1, 1);
+    expect(menuLabels()).toContain(t("naturalWidth"));
+    expect(menuLabels()).not.toContain(t("fitToWidth"));
+    clickMenu(t("naturalWidth"));
+    expect(wrapper.classList.contains("table-natural-width")).toBe(true);
+
+    await rightClick(ed, 1, 1);
+    expect(menuLabels()).toContain(t("fitToWidth"));
+    clickMenu(t("fitToWidth"));
+    expect(wrapper.classList.contains("table-natural-width")).toBe(false);
+    expect(ed.peek()).toMatchObject({ text: TABLE, mode: "unchanged" });
+  });
+
+  it("未绑定（vmark 默认按内容宽度）：仍是原来的「适应宽度」开关", async () => {
+    const ed = make(TABLE);
+    await rightClick(ed, 1, 1);
+    expect(menuLabels()).toContain(t("fitToWidth"));
+    clickMenu(t("fitToWidth"));
+    expect(ed.editor.view.dom.querySelector(".table-scroll-wrapper")!.classList.contains("table-fit-to-width")).toBe(true);
   });
 });

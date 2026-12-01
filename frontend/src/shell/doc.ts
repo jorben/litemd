@@ -85,6 +85,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
   // 原始 HTML 用 DOMPurify extended 白名单（含 kbd、mark 等 README 常用标签），不允许内联样式（NF5）
   bindHostSettings({
     tabSize: () => getSettings().tabWidth,
+    tableFitToWidth: () => true, // 表格默认全宽（shell.css），右键菜单的单表开关切到「自然宽度」
     pasteMode: () => (getSettings().pasteRich ? "smart" : "plain"),
     htmlRendering: () => ({ mode: "sanitized", allowlistLevel: "extended", customTags: "" }),
   });

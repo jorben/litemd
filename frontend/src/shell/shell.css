@@ -287,11 +287,14 @@ img[src^="http"]:not([data-lm-loaded]) { cursor: pointer; min-width: 48px; min-h
 .lm-img-popup .media-popup-src { flex: 1; min-width: 0; width: auto; }
 .lm-img-popup .media-popup-row + .media-popup-row { border-top: 1px solid var(--border-color); padding-top: var(--space-1); }
 
-/* 表格宽度（参照原型 .md table）：最宽到正文宽度，单元格内换行；只有不可断开的内容才横向滚动。
-   vmark 默认 width: max-content 让多数表格都成为横向滚动区，WebKit 为每个滚动区分配整块合成层，
+/* 表格宽度：默认占满正文宽度（所见即所得、预览、导出一致），单元格内换行；只有不可断开的内容才横向滚动。
+   右键菜单「自然宽度」把单张表切回按内容宽度（.table-natural-width，只在本次打开期间有效，导出时随 DOM 带上）。
+   不用 vmark 默认的 width: max-content：它让多数表格都成为横向滚动区，WebKit 为每个滚动区分配整块合成层，
    100 KB 文档的窗口因此多占约 60 MB 图形内存（NF3，v1 性能测量发现）。 */
 .lm-doc .tiptap-editor .table-scroll-wrapper table,
-.lm-export .tiptap-editor table { width: auto; max-width: 100%; }
+.lm-export .tiptap-editor table { width: 100%; max-width: 100%; }
+.lm-doc .tiptap-editor .table-scroll-wrapper.table-natural-width table,
+.lm-export .tiptap-editor .table-natural-width table { width: auto; }
 .lm-doc .tiptap-editor .table-scroll-wrapper :is(td, th),
 .lm-export .tiptap-editor :is(td, th) { overflow-wrap: anywhere; }
 
