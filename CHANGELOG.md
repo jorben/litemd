@@ -4,6 +4,30 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.3] - 2026-12-01
+### :sparkles: New Features
+- [`35a8ca9`](https://github.com/jorben/litemd/commit/35a8ca9762977800e53a0b1d8635e0e09ba7329e) - **start**: ✨ Offer to make LiteMd the default Markdown app
+- [`8479a14`](https://github.com/jorben/litemd/commit/8479a14b9d58b44dae68d14778783fa6e93caee0) - **update**: ✨ Add opt-in beta update channel *(commit by [@jorben](https://github.com/jorben))*
+
+### :bug: Bug Fixes
+- [`68a69b1`](https://github.com/jorben/litemd/commit/68a69b1746fd8374283118d53c46eaf6eeb6e14d) - **editor**: 🐛 Align WYSIWYG newline behavior with Markdown semantics *(commit by [@jorben](https://github.com/jorben))*
+- [`f09c76c`](https://github.com/jorben/litemd/commit/f09c76c003a56cc0c0e07253ccda1e3615dce0a9) - **keys**: 🐛 Let AltGr type characters on Windows *(commit by [@jorben](https://github.com/jorben))*
+- [`2576fd3`](https://github.com/jorben/litemd/commit/2576fd32231de3714ef1273b84a56fb74aaec14b) - **session**: 🐛 Don't show the recovery banner on duplicates *(commit by [@jorben](https://github.com/jorben))*
+- [`42b5e7c`](https://github.com/jorben/litemd/commit/42b5e7c1f3235083017e03230d7d942a110d6d65) - **assets**: 🐛 Validate the custom image folder and explain image errors *(commit by [@jorben](https://github.com/jorben))*
+- [`a92587c`](https://github.com/jorben/litemd/commit/a92587ca573f498f7efa88827888d4e63280618e) - **shell**: 🐛 Open Markdown files dropped onto a document window *(commit by [@jorben](https://github.com/jorben))*
+- [`d028673`](https://github.com/jorben/litemd/commit/d028673efc064cb11de7e73e6cf6bcf9a17a5892) - **find**: 🐛 Say read-only files are find-only in the replace bar *(commit by [@jorben](https://github.com/jorben))*
+- [`f9c714b`](https://github.com/jorben/litemd/commit/f9c714b4d5d20ac11c97fb42a663b544c99125ec) - **update**: 🐛 Report failed downloads from manual update checks *(commit by [@jorben](https://github.com/jorben))*
+- [`6fddd4b`](https://github.com/jorben/litemd/commit/6fddd4b323d0bd229c9881c9ed6f3ef30599cbb7) - **editor**: 🐛 Clear block formatting before joining on Backspace *(commit by [@jorben](https://github.com/jorben))*
+- [`8d77986`](https://github.com/jorben/litemd/commit/8d77986af04b78a3c44177a7d4494c2814116c81) - **shell**: 🐛 Leave space below the last line in rich views *(commit by [@jorben](https://github.com/jorben))*
+
+### :recycle: Refactors
+- [`ffc5cac`](https://github.com/jorben/litemd/commit/ffc5cac69cd57b66edc9cad4674678f035a09c69) - **settings**: ♻️ Move update settings to the About tab *(commit by [@jorben](https://github.com/jorben))*
+
+### :white_check_mark: Tests
+- [`b57d722`](https://github.com/jorben/litemd/commit/b57d72211e46b47bbf327da7b1a69b385f641e3d) - **fidelity**: ✅ Give the writeback corpus test a 180 s timeout
+- [`70ea0d9`](https://github.com/jorben/litemd/commit/70ea0d9deff6e316ca118a9cd8607def387f634a) - **fidelity**: ✅ Run corpus tests under a 180 s timeout *(commit by [@jorben](https://github.com/jorben))*
+
+
 ## [0.1.2] - 2026-11-24
 ### :sparkles: New Features
 - [`35a8ca9`](https://github.com/jorben/litemd/commit/35a8ca9762977800e53a0b1d8635e0e09ba7329e) - **start**: ✨ Offer to make LiteMd the default Markdown app
@@ -78,3 +102,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v0.1.0]: https://github.com/jorben/litemd/compare/0.0.1...v0.1.0
 [v0.1.1]: https://github.com/jorben/litemd/compare/v0.1.0...v0.1.1
 [0.1.2]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.2
+[0.1.3]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.3
