@@ -73,12 +73,19 @@ export interface WikiLink {
   };
 }
 
-// Alert block types (GitHub-style markdown alerts)
-type AlertType = "NOTE" | "TIP" | "IMPORTANT" | "WARNING" | "CAUTION";
+// Alert block types (GitHub-style markdown alerts & fenced container alerts)
+export type AlertType = "NOTE" | "TIP" | "IMPORTANT" | "WARNING" | "CAUTION";
+export type AlertStyle = "blockquote" | "container";
 
 export interface Alert {
   type: "alert";
   alertType: AlertType;
+  /** How this alert was written: GitHub blockquote (`> [!TIP]`) or fenced container (`::: tip`). */
+  style?: AlertStyle;
+  /** Optional custom title for container alerts (`::: tip Custom Title`). */
+  title?: string;
+  /** Opening colon fence length for container alerts when > 3. */
+  fenceLength?: number;
   children: import("mdast").BlockContent[];
   position?: UnistPosition;
 }

@@ -182,6 +182,8 @@ export interface ContentAnalysis {
   hasFrontmatter: boolean;
   hasWikiLinks: boolean;
   hasDetails: boolean;
+  /** Fenced container alerts (`::: tip`, `::: note`, `::: important`, `::: warning`, `::: caution`). */
+  hasContainerAlert: boolean;
   /** An INDENTED lone list marker, the line that misparses as a setext underline. */
   hasAmbiguousListUnderline: boolean;
 }
@@ -264,6 +266,8 @@ export function analyzeContent(markdown: string): ContentAnalysis {
     // Case-insensitive: the details plugin accepts `<DETAILS>` and `<Details>`,
     // so a case-sensitive probe left those parsing as raw HTML instead.
     hasDetails: /<details(?:[\s>]|$)/i.test(markdown),
+    // Fenced container alerts: look for `::: tip/note/important/warning/caution`
+    hasContainerAlert: /:{3,}[ \t]*(?:note|tip|important|warning|caution)(?:[ \t\r\n]|$)/i.test(markdown),
     hasAmbiguousListUnderline: hasAmbiguousListUnderline(markdown),
   };
 }

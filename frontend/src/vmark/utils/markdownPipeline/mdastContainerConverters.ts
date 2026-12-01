@@ -84,7 +84,17 @@ export function convertAlert(
     context.schema
   );
 
-  return alertType.create({ alertType: node.alertType, sourceLine: getSourceLine(node) }, children);
+  const attrs: Record<string, unknown> = {
+    alertType: node.alertType,
+    sourceLine: getSourceLine(node),
+  };
+  if (node.style === "container") {
+    attrs.alertStyle = "container";
+    if (node.title) attrs.title = node.title;
+    if (node.fenceLength && node.fenceLength > 3) attrs.fenceLength = node.fenceLength;
+  }
+
+  return alertType.create(attrs, children);
 }
 
 export function convertAlertBlockquote(

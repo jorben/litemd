@@ -89,6 +89,7 @@ describe("the built processors match the declaration", () => {
     { flag: "frontmatter", markdown: "---\na: 1\n---\n\nbody", plugins: ["remarkFrontmatter"] },
     // litemd: D13 — 不加载 remarkWikiLinks，去掉 wiki links 条目
     { flag: "details", markdown: "<details><summary>s</summary>\n\nb\n\n</details>", plugins: ["remarkDetailsBlock"] },
+    { flag: "containerAlert", markdown: "::: tip\nbody\n:::", plugins: ["remarkContainerAlert"] },
   ])("document adds $flag plugins only when the content has it", ({ markdown, plugins }) => {
     const withFeature = attacherNames(createProcessor(markdown));
     const without = attacherNames(createProcessor("plain paragraph"));
@@ -196,6 +197,7 @@ describe("the processor cache keys on every flag that changes the stack", () => 
       hasFrontmatter: false,
       hasWikiLinks: false,
       hasDetails: false,
+      hasContainerAlert: false,
       hasAmbiguousListUnderline: false,
       preserveLineBreaks: false,
     };
@@ -225,6 +227,7 @@ describe("the processor cache keys on every flag that changes the stack", () => 
       hasFrontmatter: true,
       hasWikiLinks: true,
       hasDetails: true,
+      hasContainerAlert: true,
       hasAmbiguousListUnderline: true,
       preserveLineBreaks: true,
     } as DialectContext;

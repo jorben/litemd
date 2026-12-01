@@ -9,5 +9,6 @@
 export { remarkCustomInline, LITEMD_CUSTOM_INLINE } from "./customInline";
 export { remarkWikiLinks } from "./wikiLinks";
 export { remarkDetailsBlock } from "./detailsBlock";
+export { remarkContainerAlert, containerAlertToMarkdown } from "./containerAlert";
 export { remarkResolveReferences } from "./resolveReferences";
 export { remarkTocBlock, tocToMarkdown } from "./tocBlock";

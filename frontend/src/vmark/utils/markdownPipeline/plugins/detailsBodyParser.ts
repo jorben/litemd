@@ -35,6 +35,7 @@ import remarkMath from "remark-math";
 import remarkFrontmatter from "remark-frontmatter";
 import { remarkInlineFastPaths } from "../parser/fastPaths/remarkInlineFastPaths";
 import { remarkDepthLimit } from "../parser/remarkPlugins";
+import { remarkContainerAlert } from "./containerAlert";
 import { remarkResolveReferences } from "./resolveReferences";
 import { remarkCustomInline, LITEMD_CUSTOM_INLINE } from "./customInline";
 
@@ -68,6 +69,7 @@ function buildDefaultBodyProcessor(): DetailsBodyProcessor {
     .use(remarkDepthLimit)
     .use(remarkFrontmatter, ["yaml"])
     // litemd: D13 — 与文档方言一致，不加载 remarkWikiLinks；remarkCustomInline 只启用 ==高亮==
+    .use(remarkContainerAlert)
     .use(remarkCustomInline, LITEMD_CUSTOM_INLINE)
     .use(remarkResolveReferences) as unknown as DetailsBodyProcessor;
 }

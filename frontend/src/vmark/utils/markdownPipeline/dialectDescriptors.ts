@@ -47,6 +47,7 @@ import remarkFrontmatter from "remark-frontmatter";
 import remarkBreaks from "remark-breaks";
 import {
   LITEMD_CUSTOM_INLINE,
+  remarkContainerAlert,
   remarkCustomInline,
   remarkDetailsBlock,
   remarkResolveReferences,
@@ -245,6 +246,20 @@ export const DIALECT: readonly PluginDescriptor[] = [
       "that registered this plugin would need a body parser, without bound. " +
       "Nested `<details>` are handled by the OUTER pass's depth tracking, not " +
       "by re-entering the plugin.",
+  },
+  {
+    name: "remarkContainerAlert",
+    plugin: remarkContainerAlert,
+    modes: {
+      document: { when: "hasContainerAlert" },
+      "source-position": "always",
+      "details-body": "always",
+      "inline-summary": "never",
+    },
+    reason:
+      "litemd: parses fenced container alerts (`::: tip/note/important/warning/caution`). " +
+      "Loaded conditionally in `document`, unconditionally in `source-position` and " +
+      "`details-body` (so containers work inside `<details>`), and excluded from inline summaries.",
   },
   {
     name: "remarkTocBlock",
