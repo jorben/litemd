@@ -18,7 +18,7 @@ import { bindFindToVmark, findState, onFind, replaceAllInWysiwyg, replaceCurrent
 import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
 import { countWords, sourceHeadings } from "./text";
 import { buildExportHtml } from "./exportHtml";
-import { CaretHint } from "./caretFormat";
+import { CaretHint, type FormatChain } from "./caretFormat";
 import { applyLanguage, isEnglish, t } from "./i18n";
 import { errorText, isNeedSave } from "./errors";
 
@@ -102,6 +102,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
   // 光标格式轻提示：左侧块标签 + 底栏行内格式文字（随浮动格式栏同一帧刷新）
   let caretHint: CaretHint | null = null;
   let fmtText = "";
+  let fmtTitle = "";
   let splitTimer = 0;
   let scrollLock = false;
   let statusTimer = 0;
@@ -327,8 +328,8 @@ export async function docPage(app: HTMLElement): Promise<void> {
     const enc = info.lossy ? `<span class="lm-tag warn">${info.encoding.toUpperCase()} · ${t("只读")}</span>` : readOnly || huge ? `<span class="lm-tag warn">${t("只读")}</span>` : `<span class="lm-sb">UTF-8${info.eol === "\r\n" ? " · CRLF" : ""}</span>`;
     status.innerHTML = `<div class="lm-seg" role="radiogroup" aria-label="${t("查看模式")}">${seg}</div>
       ${mode === "split" ? `<button class="lm-icon" data-act="swap" title="${t("交换左右")}" aria-label="${t("交换左右")}">${svg(ICON.swap)}</button>` : ""}
+      <span class="lm-fmt" title="${fmtTitle}">${fmtText}</span>
       <span class="lm-gap"></span>
-      <span class="lm-sb lm-fmt" title="${t("光标处的格式")}">${fmtText}</span>
       <span class="lm-sb lm-save ${cls}" role="status"><span class="dot"></span>${label}</span>
       <span class="lm-sb" title="${t("{n} 个字符 · 约 {m} 分钟读完", { n: c.chars.toLocaleString(), m: c.minutes })}">${t("{n} 字", { n: c.words.toLocaleString() })}</span>
       ${enc}
@@ -788,11 +789,25 @@ export async function docPage(app: HTMLElement): Promise<void> {
   function renderCaretHint(): void {
     if (!caretHint) return;
     const v = rich.editor.view;
-    const s = caretHint.update(mode === "wysiwyg" && v.editable && v.hasFocus());
+    const wysiwyg = mode === "wysiwyg" && v.editable;
+    // 左侧标签只在编辑器有焦点时出现；底栏样式链在所见即所得中始终显示（失焦时保留最后的选区）
+    const chain = caretHint.update(wysiwyg && v.hasFocus(), wysiwyg);
+    const s = chain ? formatChainHtml(chain) : "";
     if (s === fmtText) return;
     fmtText = s;
-    const el = status.querySelector(".lm-fmt");
-    if (el) el.textContent = s;
+    fmtTitle = chain ? t("光标处的格式：{chain}", { chain: [...(chain.blocks.length ? chain.blocks : [t("正文")]), ...chain.marks].join(" › ") }) : "";
+    const el = status.querySelector<HTMLElement>(".lm-fmt");
+    if (el) {
+      el.innerHTML = s;
+      el.title = fmtTitle;
+    }
+  }
+  /** 样式链：块由外到内用 › 连接，行内格式并列用 · 连接；普通段落记作「正文」。文案全部来自 t()，不含文档内容 */
+  function formatChainHtml(c: FormatChain): string {
+    const sep = `<span class="sep" aria-hidden="true">›</span>`;
+    const parts = (c.blocks.length ? c.blocks : [t("正文")]).map((b) => `<span>${b}</span>`);
+    if (c.marks.length) parts.push(`<span class="marks">${c.marks.join(" · ")}</span>`);
+    return parts.join(sep);
   }
   function renderToolbar(): void {
     renderCaretHint();
