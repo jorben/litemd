@@ -20,6 +20,7 @@
  * @coordinates-with TiptapTableContextMenu.ts — right-click context menu
  * @coordinates-with columnResize.ts — drag-to-resize column handles
  * @coordinates-with tableEscape.ts — arrow key escape from table boundaries
+ * @coordinates-with tableGrips.ts — litemd: row/column grips that open the row/column menus
  * @module plugins/tableUI/tiptap
  */
 import { Extension } from "@tiptap/core";
@@ -32,6 +33,7 @@ import { TiptapTableContextMenu } from "./TiptapTableContextMenu";
 import { addRowAbove, addRowBelow, isInTable } from "./tableActions.tiptap";
 import { escapeTableUp, escapeTableDown } from "./tableEscape";
 import { getActiveTableElement } from "./tableDom";
+import { TableGripManager } from "./tableGrips";
 import { guardProseMirrorCommand } from "@/utils/imeGuard";
 import "./table-ui.css";
 
@@ -45,6 +47,7 @@ export const tiptapTableUIPluginKey = new PluginKey<TableUIPluginState>("tiptapT
 class TiptapTableUIPluginView {
   private contextMenu: TiptapTableContextMenu;
   private columnResize: ColumnResizeManager;
+  private grips: TableGripManager;
   private view: EditorView;
   // True once destroy() has run. Guards the deferred microtask below
   // against re-registering this (now-detached) instance's contextMenu
@@ -57,6 +60,7 @@ class TiptapTableUIPluginView {
     this.view = view;
     this.contextMenu = new TiptapTableContextMenu(view);
     this.columnResize = new ColumnResizeManager(view);
+    this.grips = new TableGripManager(view, this.contextMenu);
 
     // Defer the meta-only dispatch out of `view()` initialization. Dispatching
     // synchronously here is reentrant — PM is still inside updateStateInner →
@@ -83,6 +87,7 @@ class TiptapTableUIPluginView {
   update(view: EditorView) {
     this.view = view;
     this.contextMenu.updateView(view);
+    this.grips.update(view);
     if (!isInTable(view)) return;
 
     const table = getActiveTableElement(view);
@@ -93,6 +98,7 @@ class TiptapTableUIPluginView {
 
   destroy() {
     this.destroyed = true;
+    this.grips.destroy();
     this.contextMenu.destroy();
     this.columnResize.destroy();
 
