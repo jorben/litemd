@@ -24,13 +24,17 @@
 import { Node } from "@tiptap/core";
 import type { DOMOutputSpec } from "@tiptap/pm/model";
 import type { EditorState } from "@tiptap/pm/state";
-import { TextSelection } from "@tiptap/pm/state";
+import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
+import type { EditorView } from "@tiptap/pm/view";
 import type { Content } from "mdast";
 import { parseInlineMarkdown } from "@/utils/markdownPipeline/inlineParser";
 import { blockInsertPos } from "../shared/blockInsertPos";
 import { wrapSpannedBlocks } from "../shared/wrapBlocks";
 import { sourceLineAttr } from "../shared/sourceLineAttr";
+import { AlertTypeMenu } from "./alertTypeMenu";
 import "./alert-block.css";
+
+const alertTypeMenuPluginKey = new PluginKey("alertTypeMenu");
 
 /** All valid GitHub-style alert block types. */
 export const ALERT_TYPES = ["NOTE", "TIP", "IMPORTANT", "WARNING", "CAUTION"] as const;
@@ -54,8 +58,36 @@ declare module "@tiptap/core" {
   interface Commands<ReturnType> {
     alertBlock: {
       insertAlertBlock: (alertType?: AlertType) => ReturnType;
+      setAlertType: (alertType: AlertType) => ReturnType;
     };
   }
+}
+
+function findAlertBlockPos(view: EditorView, blockEl: HTMLElement): number | null {
+  let pos: number;
+  try {
+    const contentEl = blockEl.querySelector<HTMLElement>(".alert-content");
+    pos = view.posAtDOM(contentEl ?? blockEl, 0);
+  } catch {
+    return null;
+  }
+  const { doc } = view.state;
+  const direct = doc.nodeAt(pos);
+  if (direct?.type.name === "alertBlock" && view.nodeDOM(pos) === blockEl) {
+    return pos;
+  }
+  const $pos = doc.resolve(Math.min(pos, doc.content.size));
+  for (let d = $pos.depth; d >= 1; d--) {
+    const node = $pos.node(d);
+    if (node.type.name === "alertBlock") {
+      const nodePos = $pos.before(d);
+      if (view.nodeDOM(nodePos) === blockEl) return nodePos;
+    }
+  }
+  for (let d = $pos.depth; d >= 1; d--) {
+    if ($pos.node(d).type.name === "alertBlock") return $pos.before(d);
+  }
+  return null;
 }
 
 function createAlertBlockNode(state: EditorState, alertType: AlertType) {
@@ -218,6 +250,98 @@ export const alertBlockExtension = Node.create({
           dispatch(tr.scrollIntoView());
           return true;
         },
+
+      setAlertType:
+        (alertType) =>
+        ({ state, dispatch }) => {
+          const normalized = normalizeAlertType(alertType);
+          const { $from } = state.selection;
+          for (let d = $from.depth; d >= 1; d--) {
+            const node = $from.node(d);
+            if (node.type.name === "alertBlock") {
+              if (normalizeAlertType(node.attrs.alertType) === normalized) return true;
+              if (dispatch) {
+                const pos = $from.before(d);
+                dispatch(state.tr.setNodeMarkup(pos, null, { ...node.attrs, alertType: normalized }));
+              }
+              return true;
+            }
+          }
+          return false;
+        },
     };
+  },
+
+  addProseMirrorPlugins() {
+    let menu: AlertTypeMenu | null = null;
+    return [
+      new Plugin({
+        key: alertTypeMenuPluginKey,
+        view(editorView) {
+          menu = new AlertTypeMenu(editorView, ALERT_TYPES);
+          return {
+            update(view) {
+              menu?.updateView(view);
+            },
+            destroy() {
+              menu?.destroy();
+              menu = null;
+            },
+          };
+        },
+        props: {
+          handleDOMEvents: {
+            mousedown(view, event) {
+              if (!view.editable) return false;
+              const target = event.target;
+              if (!(target instanceof Element)) return false;
+              if (!target.closest(".alert-title")) return false;
+              event.preventDefault();
+              return true;
+            },
+            click(view, event) {
+              if (!view.editable || !menu) return false;
+              const target = event.target;
+              if (!(target instanceof Element)) return false;
+              const titleEl = target.closest<HTMLElement>(".alert-title");
+              if (!titleEl) return false;
+              const blockEl = titleEl.closest<HTMLElement>(".alert-block");
+              if (!blockEl) return false;
+
+              event.preventDefault();
+              event.stopPropagation();
+
+              if (menu.isOpenFor(titleEl)) {
+                menu.hide();
+                return true;
+              }
+
+              const nodePos = findAlertBlockPos(view, blockEl);
+              if (nodePos === null) return false;
+              const alertNode = view.state.doc.nodeAt(nodePos);
+              if (!alertNode || alertNode.type.name !== "alertBlock") return false;
+
+              const currentType = normalizeAlertType(alertNode.attrs.alertType);
+              menu.show({
+                titleEl,
+                currentType,
+                onSelect: (nextType) => {
+                  const latest = view.state.doc.nodeAt(nodePos);
+                  if (!latest || latest.type.name !== "alertBlock") return;
+                  if (normalizeAlertType(latest.attrs.alertType) === nextType) return;
+                  view.dispatch(
+                    view.state.tr.setNodeMarkup(nodePos, null, {
+                      ...latest.attrs,
+                      alertType: nextType,
+                    }),
+                  );
+                },
+              });
+              return true;
+            },
+          },
+        },
+      }),
+    ];
   },
 });
