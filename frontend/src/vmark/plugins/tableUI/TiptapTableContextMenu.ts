@@ -21,7 +21,7 @@
 import { hostSettings } from "@/plugins/shared/hostSettings";
 import i18n from "@/i18n";
 import type { EditorView } from "@tiptap/pm/view";
-import { alignColumn, type TableAlignment, addColLeft, addColRight, addRowAbove, addRowBelow, deleteCurrentColumn, deleteCurrentRow, deleteCurrentTable, formatTable, getTableInfo, isCurrentTableFitToWidth, toggleFitToWidth } from "./tableActions.tiptap";
+import { alignColumn, type TableAlignment, addColLeft, addColRight, addRowAbove, addRowBelow, deleteCurrentColumn, deleteCurrentRow, deleteCurrentTable, formatTable, getTableInfo, isCurrentTableFitToWidth, isCurrentTableNaturalWidth, toggleFitToWidth, toggleNaturalWidth } from "./tableActions.tiptap";
 import { icons } from "@/utils/icons";
 import { getPopupHostForDom, toHostCoordsForDom } from "@/plugins/shared/popupHostDom";
 import { clampMenuPosition, viewportMenuBounds } from "@/utils/menuPosition";
@@ -135,7 +135,15 @@ export class TiptapTableContextMenu {
 
     // Per-table fit-to-width toggle — hidden when global toggle is ON
     const globalFit = hostSettings.tableFitToWidth();
-    if (!globalFit) {
+    if (globalFit) {
+      // litemd: full width is the default, so the per-table toggle switches to natural width and back.
+      const isNatural = isCurrentTableNaturalWidth(this.editorView);
+      actions.push({
+        label: isNatural ? i18n.t("editor:tableMenu.fitToWidth") : i18n.t("editor:tableMenu.naturalWidth"),
+        icon: icons.fitToWidth,
+        action: () => toggleNaturalWidth(this.editorView),
+      });
+    } else {
       const isFit = isCurrentTableFitToWidth(this.editorView);
       actions.push({
         label: isFit ? i18n.t("editor:tableMenu.naturalWidth") : i18n.t("editor:tableMenu.fitToWidth"),

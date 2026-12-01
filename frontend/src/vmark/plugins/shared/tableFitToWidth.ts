@@ -34,3 +34,18 @@ export function toggleWrapperFitToWidth(wrapper: HTMLElement): boolean {
   setWrapperFitToWidth(wrapper, newState);
   return newState;
 }
+
+// litemd: tables are full width by default (hostSettings.tableFitToWidth() is true, shell.css),
+// so the per-table toggle goes the other way — back to the content's natural width. Same
+// lifetime as the fit class: a DOM class only, no markdown representation.
+const NATURAL_CLASS = "table-natural-width";
+
+/** litemd: check if a table wrapper is switched to its natural (content) width. */
+export function isWrapperNaturalWidth(wrapper: HTMLElement): boolean {
+  return wrapper.classList.contains(NATURAL_CLASS);
+}
+
+/** litemd: toggle natural-width mode on a table wrapper. Returns the new state. */
+export function toggleWrapperNaturalWidth(wrapper: HTMLElement): boolean {
+  return wrapper.classList.toggle(NATURAL_CLASS);
+}
