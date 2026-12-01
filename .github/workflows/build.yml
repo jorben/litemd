@@ -4,7 +4,9 @@
 #   2. build：三个平台同时构建。macOS 用 Developer ID 签名并公证（F11.1），Windows 安装包不做代码签名（D6）；
 #      更新包用 MYGO_UPDATER_PRIVATE_KEY 签名（F11.4），连同安装包一起由 mygo build -upload 上传到草稿；
 #      macOS 再用 scripts/make-dmg.sh 重打带安装背景的 DMG（mygo 不支持 DMG 背景），签名公证后覆盖草稿里的 DMG；
-#   3. publish：所有平台都成功后，改正 SHA256SUMS 里 DMG 的校验和，再把草稿发布为 prerelease。
+#   3. publish：所有平台都成功后，改正 SHA256SUMS 里 DMG 的校验和，再把草稿发布为 prerelease；
+#   4. changelog：仅正式版（不带 -suffix），在 prepare 之后与 build 并行，调用 gen-changelog.yml 向 master 提
+#      CHANGELOG.md 的 PR。不再让 gen-changelog.yml 自己监听 tag，一次推 tag 只有这一个 workflow 运行。
 # prerelease 永远不会成为 latest，已安装的应用不会更新到它。验证没问题后手动转正：
 #   gh release edit vX.Y.Z --prerelease=false --latest
 # 转正后它就是 latest，应用会从 releases/latest/download/ 读到更新清单。
@@ -188,6 +190,19 @@ jobs:
             gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag \
               --draft --prerelease --title "LiteMd $VERSION" --notes-file "$RUNNER_TEMP/notes.md"
           fi
+
+  changelog:
+    needs: prepare
+    name: Changelog
+    if: ${{ !contains(needs.prepare.outputs.version, '-') }}
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/gen-changelog.yml
+    with:
+      release_version: ${{ needs.prepare.outputs.tag }}
+    secrets:
+      PAT_TOKEN: ${{ secrets.PAT_TOKEN }}
 
   build:
     needs: prepare

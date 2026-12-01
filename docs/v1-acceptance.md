@@ -139,7 +139,7 @@
 |---|---|---|---|
 | F10 设置窗口 | P1 | 完成 | 五个分组与 PRD 一致（`frontend/src/shell/settings.ts`） |
 | F11.1 macOS DMG + 签名公证 | P0 | 部分完成 | 本机产出 ad-hoc 签名 DMG 6.1 MB，挂载复制后可运行；`build.yml` 从 secrets 导入证书并公证（凭据未配置，按目标不在本机执行） |
-| F11.2 Windows 安装包 | P0 | 待手工验证 | `ci.yml` 在 windows-latest 构建，`build.yml` 用 NSIS 打包；SmartScreen 说明见 README |
+| F11.2 Windows 安装包 | P0 | 待手工验证 | `ci.yml` 在 windows-latest 跑 Go 测试、在 Linux 上与 `build.yml` 一样用 NSIS 交叉打包；SmartScreen 说明见 README |
 | F11.3 Linux | P2 | 完成（CI 配置） | `build.yml` 构建 linux/amd64、arm64 |
 | F11.4 自动更新 | P1 | 待手工验证 | `internal/update`；公钥在配置中，私钥在本机 mygo 配置目录与 CI secret；需要发布第一个 Release 后实测 |
 | F12 界面语言 | P1 | 完成 | 页面 `i18n.test.ts` 覆盖全部文案；菜单 `TestEnglishLabels`；e2e 英文界面；mygo 自身文案载入 zh-Hans |
