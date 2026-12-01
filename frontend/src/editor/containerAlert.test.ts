@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { TextSelection } from "@tiptap/pm/state";
 import { WysiwygEditor } from "./wysiwyg";
 
 function makeEditor(text: string, editable = false): { ed: WysiwygEditor; host: HTMLDivElement } {
@@ -114,6 +115,152 @@ describe("container alert blocks in preview & WYSIWYG", () => {
         "结尾段落。改",
         "",
       ].join("\n"));
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("does not open alert type menu in Preview (read-only) mode", () => {
+    const { ed, host } = makeEditor("::: tip\nPreview only.\n:::\n", false);
+    try {
+      const titleEl = host.querySelector<HTMLElement>(".alert-title")!;
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      const menu = document.querySelector<HTMLElement>(".alert-type-menu");
+      expect(menu === null || menu.style.display === "none").toBe(true);
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("switches container alert type via title menu while preserving custom title and ::: syntax", () => {
+    const original = "::: tip 自定义标题\n提示内容。\n:::\n";
+    const { ed, host } = makeEditor(original, true);
+    try {
+      const titleEl = host.querySelector<HTMLElement>(".alert-title")!;
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+
+      const menu = document.querySelector<HTMLElement>(".alert-type-menu");
+      expect(menu).not.toBeNull();
+      expect(menu!.style.display).toBe("flex");
+
+      const items = [...menu!.querySelectorAll<HTMLButtonElement>(".alert-type-menu-item")];
+      expect(items.map((i) => i.dataset.alertType)).toEqual([
+        "NOTE",
+        "TIP",
+        "IMPORTANT",
+        "WARNING",
+        "CAUTION",
+      ]);
+      expect(items.find((i) => i.dataset.alertType === "TIP")?.getAttribute("aria-checked")).toBe("true");
+
+      // Switch to WARNING
+      const warnBtn = items.find((i) => i.dataset.alertType === "WARNING")!;
+      warnBtn.click();
+
+      expect(menu!.style.display).toBe("none");
+      const block = host.querySelector<HTMLElement>(".alert-block")!;
+      expect(block.classList.contains("alert-warning")).toBe(true);
+      expect(block.getAttribute("data-alert-type")).toBe("WARNING");
+      expect(block.getAttribute("data-alert-style")).toBe("container");
+      expect(block.getAttribute("data-alert-title")).toBe("自定义标题");
+      expect(ed.peek().text).toBe("::: warning 自定义标题\n提示内容。\n:::\n");
+
+      // Undo reverts byte-identically to original
+      ed.editor.commands.undo();
+      expect(ed.peek().text).toBe(original);
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("switches GitHub blockquote alert type while preserving > [!TYPE] syntax", () => {
+    const { ed, host } = makeEditor("> [!NOTE]\n> GitHub note.\n", true);
+    try {
+      const titleEl = host.querySelector<HTMLElement>(".alert-title")!;
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      const cautionBtn = document.querySelector<HTMLButtonElement>(
+        '.alert-type-menu-item[data-alert-type="CAUTION"]',
+      )!;
+      cautionBtn.click();
+
+      expect(host.querySelector(".alert-block")?.classList.contains("alert-caution")).toBe(true);
+      expect(host.querySelector(".alert-title")?.textContent).toBe("CAUTION");
+      expect(ed.serialize()).toContain("> [!CAUTION]");
+      expect(ed.serialize()).not.toContain(":::");
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("supports keyboard navigation, Escape, toggle, outside click, and auto-hide on Preview switch", () => {
+    const { ed, host } = makeEditor("::: note\nBody.\n:::\n", true);
+    try {
+      const titleEl = host.querySelector<HTMLElement>(".alert-title")!;
+      // Open & toggle closed by clicking title again
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      const menu = document.querySelector<HTMLElement>(".alert-type-menu")!;
+      expect(menu.style.display).toBe("flex");
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      expect(menu.style.display).toBe("none");
+
+      // Open & dismiss with Escape
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      expect(menu.style.display).toBe("flex");
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      expect(menu.style.display).toBe("none");
+
+      // Open, move down once (NOTE -> TIP), press Enter to select
+      titleEl.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "ArrowDown", bubbles: true }));
+      document.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", bubbles: true }));
+      expect(ed.doc.child(0).attrs.alertType).toBe("TIP");
+      expect(menu.style.display).toBe("none");
+
+      // Open & auto-hide when switching to Preview mode
+      host.querySelector<HTMLElement>(".alert-title")!.dispatchEvent(
+        new MouseEvent("click", { bubbles: true, cancelable: true }),
+      );
+      expect(menu.style.display).toBe("flex");
+      ed.setEditable(false);
+      expect(menu.style.display).toBe("none");
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("supports setAlertType command and targets the exact nested alert block on click", () => {
+    const md = ":::: warning Outer\n::: tip Inner\nNested body.\n:::\n::::\n\nPlain paragraph.\n";
+    const { ed, host } = makeEditor(md, true);
+    try {
+      // Click inner alert title → switches only inner alert
+      const blocks = host.querySelectorAll<HTMLElement>(".alert-block");
+      expect(blocks).toHaveLength(2);
+      const innerTitle = blocks[1]!.querySelector<HTMLElement>(".alert-title")!;
+      innerTitle.dispatchEvent(new MouseEvent("click", { bubbles: true, cancelable: true }));
+      document.querySelector<HTMLButtonElement>('.alert-type-menu-item[data-alert-type="IMPORTANT"]')!.click();
+
+      expect(ed.doc.child(0).attrs.alertType).toBe("WARNING");
+      expect(ed.doc.child(0).child(0).attrs.alertType).toBe("IMPORTANT");
+
+      // Programmatic setAlertType inside inner alert
+      const innerTextPos = 4; // inside outer(1) > inner(2) > paragraph(3) > text(4)
+      ed.editor.view.dispatch(
+        ed.editor.state.tr.setSelection(TextSelection.create(ed.editor.state.doc, innerTextPos)),
+      );
+      expect(ed.editor.commands.setAlertType("CAUTION")).toBe(true);
+      expect(ed.doc.child(0).child(0).attrs.alertType).toBe("CAUTION");
+
+      // Outside alertBlock: setAlertType returns false
+      const plainPos = ed.doc.child(0).nodeSize + 2;
+      ed.editor.view.dispatch(
+        ed.editor.state.tr.setSelection(TextSelection.create(ed.editor.state.doc, plainPos)),
+      );
+      expect(ed.editor.commands.setAlertType("NOTE")).toBe(false);
     } finally {
       ed.destroy();
       host.remove();
