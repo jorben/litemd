@@ -3,7 +3,7 @@
 // 原则：按 Markdown 语义而非传统富文本“延续一切格式”处理换行：
 //   - 标题（heading）：行尾/行中换行后新行一律回到普通段落；空标题按 Enter 原地转为普通段落；
 //     行首按 Enter 在上方插空段落并保留原标题；Shift+Enter 同 Enter（ATX 标题不支持多行）。
-//   - 行内格式（bold / italic / strike / code / link）：Enter 与 Shift+Enter 均不延续到新行。
+//   - 行内格式（bold / italic / strike / highlight / code / link）：Enter 与 Shift+Enter 均不延续到新行。
 //   - 折叠块（detailsSummary / detailsBlock）：标题行 Enter 打开折叠块并进入正文；正文末尾空段
 //     Enter 退出到折叠块后的普通段落（包括仅有一个空段时）。
 //   - 脚注定义（footnote_definition）：单段容器，按 Enter 退出并在其后插入普通段落。

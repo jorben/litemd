@@ -34,6 +34,8 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
    改为随内容增高、短文仍撑满窗格，底部 120px 才真正生效（预览 / 所见即所得 / 分屏预览侧） */
 .lm-rich .tiptap-editor, .lm-rich .tiptap-editor > div { height: auto; flex: 1 0 auto; }
 .lm-rich .ProseMirror { outline: none; }
+/* ==高亮==：颜色取主题的 --highlight-bg / --highlight-text（浅色 #fff3a3，深色另有一组），导出 HTML 同样生效 */
+.lm-rich .ProseMirror mark { background: var(--highlight-bg); color: var(--highlight-text); border-radius: 2px; padding: 0 1px; box-decoration-break: clone; -webkit-box-decoration-break: clone; }
 /* 光标格式轻提示：正文左侧留白里的块标签，只随光标所在块出现，不接收鼠标 */
 .lm-rich .editor-content { position: relative; }
 .lm-caret-tag { position: absolute; top: 0; left: 0; padding: 1px 4px; border-radius: 4px; font: 500 10.5px/1.4 var(--font-mono, ui-monospace, monospace); letter-spacing: .02em; color: var(--text-tertiary); white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s ease; }
@@ -262,6 +264,7 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-fmtbar button { min-width: 28px; height: 26px; padding: 0 6px; border: 0; border-radius: 6px; background: none; color: var(--text-secondary); font: 12.5px var(--font-ui, system-ui); }
 .lm-fmtbar button:hover { background: var(--hover-bg); color: var(--text-color); }
 .lm-fmtbar button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent-primary); }
+.lm-fmtbar mark { padding: 0 2px; border-radius: 2px; background: var(--highlight-bg); color: var(--highlight-text); }
 /* 关闭网络图片时（F6.2）：网络图片显示为可点击的占位 */
 img[src^="http"]:not([data-lm-loaded]) { cursor: pointer; min-width: 48px; min-height: 32px; }
 

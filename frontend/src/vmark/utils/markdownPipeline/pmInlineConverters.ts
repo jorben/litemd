@@ -213,7 +213,7 @@ export function wrapWithMark(content: PhrasingContent[], mark: Mark): PhrasingCo
       ];
     }
 
-    // Custom inline marks: NO expulsion. Unlike GFM's ~~, VMark's dialect
+    // Custom inline marks (except highlight, see below — litemd): NO expulsion. Unlike GFM's ~~, VMark's dialect
     // tokenizer accepts space-adjacent delimiters (measured: `== and real ==`
     // parses as a highlight spanning the spaces), so the verbatim form
     // round-trips through VMark's own parser — expelling here would NARROW
@@ -224,7 +224,10 @@ export function wrapWithMark(content: PhrasingContent[], mark: Mark): PhrasingCo
     case "superscript":
       return [{ type: "superscript", children: content } as Superscript];
     case "highlight":
-      return [{ type: "highlight", children: content } as Highlight];
+      // litemd: `==` is flanking (markPairing.ts `noEdgeWhitespace`), so a
+      // space-edged highlight must put the spaces OUTSIDE the delimiters, as
+      // strikethrough does — `== x ==` would read back as literal text.
+      return wrapExpelled(content, (children) => ({ type: "highlight", children }) as Highlight);
     case "underline":
       return [{ type: "underline", children: content } as Underline];
 

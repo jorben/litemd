@@ -46,6 +46,7 @@ import remarkMath from "remark-math";
 import remarkFrontmatter from "remark-frontmatter";
 import remarkBreaks from "remark-breaks";
 import {
+  LITEMD_CUSTOM_INLINE,
   remarkCustomInline,
   remarkDetailsBlock,
   remarkResolveReferences,
@@ -260,14 +261,16 @@ export const DIALECT: readonly PluginDescriptor[] = [
   {
     name: "remarkCustomInline",
     plugin: remarkCustomInline,
+    options: LITEMD_CUSTOM_INLINE,
     modes: {
-      document: "never",
-      "source-position": "never",
-      "details-body": "never",
-      "inline-summary": "never",
+      document: "always",
+      "source-position": "always",
+      "details-body": "always",
+      "inline-summary": "always",
     },
     reason:
-      "litemd: D13 — `==高亮==` `~下标~` `^上标^` `++下划线++` 不是 CommonMark/GFM 语法，启用会改变 GitHub 上的显示效果；按普通文本原样保留。",
+      "litemd: D13（修订）— 只启用 `==高亮==`，各模式一致；`~下标~` `^上标^` `++下划线++` " +
+      "不是 CommonMark/GFM 语法，仍按普通文本原样保留（`~x~` 由 GFM 读作删除线）。",
   },
   {
     name: "remarkResolveReferences",

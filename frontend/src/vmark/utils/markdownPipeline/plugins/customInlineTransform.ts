@@ -24,7 +24,7 @@
  * @module utils/markdownPipeline/plugins/customInlineTransform
  */
 import type { Root, PhrasingContent, Text } from "mdast";
-import { MARKS, findMarkerIn, spanIsPairable, type MarkDefinition } from "./markPairing";
+import { MARKS, findMarkerIn, spanHeadIsOpenable, spanIsPairable, type MarkDefinition } from "./markPairing";
 import { isSkippableNode, isTextNode, parseMarksInText } from "./customInlineMarks";
 
 export interface FromMarkdownExtension {
@@ -32,15 +32,12 @@ export interface FromMarkdownExtension {
 }
 
 
-export function customInlineFromMarkdown(): FromMarkdownExtension {
+// litemd: `marks` 是启用的标记白名单（LiteMd 只启用 highlight，见 dialectDescriptors.ts）；默认全部启用，与 vmark 一致。
+export function customInlineFromMarkdown(marks: readonly MarkDefinition[] = MARKS): FromMarkdownExtension {
   return {
     // We use transforms instead of tokenizers
-    transforms: [transformCustomMarks],
+    transforms: [(tree: Root) => walkAndReplace(tree, marks)],
   };
-}
-
-function transformCustomMarks(tree: Root): void {
-  walkAndReplace(tree);
 }
 
 /**
@@ -65,7 +62,7 @@ function transformCustomMarks(tree: Root): void {
  * recursive version never descended into them either, and they are built from
  * a text value that has already been fully scanned.
  */
-function walkAndReplace(root: Root | PhrasingContent | { children?: unknown[] }): void {
+function walkAndReplace(root: Root | PhrasingContent | { children?: unknown[] }, marks: readonly MarkDefinition[]): void {
   const order: { children?: unknown[] }[] = [];
   const stack: { children?: unknown[] }[] = [root as { children?: unknown[] }];
 
@@ -81,11 +78,11 @@ function walkAndReplace(root: Root | PhrasingContent | { children?: unknown[] })
     }
   }
 
-  for (let i = order.length - 1; i >= 0; i -= 1) applyMarksToNode(order[i]);
+  for (let i = order.length - 1; i >= 0; i -= 1) applyMarksToNode(order[i], marks);
 }
 
 /** The per-node half of the walk: children are already final when this runs. */
-function applyMarksToNode(node: { children?: unknown[] }): void {
+function applyMarksToNode(node: { children?: unknown[] }, marks: readonly MarkDefinition[]): void {
   if (!Array.isArray(node.children)) return;
 
   const newChildren: unknown[] = [];
@@ -93,7 +90,7 @@ function applyMarksToNode(node: { children?: unknown[] }): void {
 
   for (const child of node.children) {
     if (isTextNode(child)) {
-      const replaced = parseMarksInText(child.value);
+      const replaced = parseMarksInText(child.value, marks);
       if (replaced.length === 1 && isTextNode(replaced[0]) && replaced[0].value === child.value) {
         newChildren.push(child);
       } else {
@@ -110,7 +107,7 @@ function applyMarksToNode(node: { children?: unknown[] }): void {
   // parses `**bold**` into a `strong` node BEFORE this transform runs, so
   // `==highlight **bold**==` arrives as [text "==highlight ", strong, text "=="]
   // — a pair the per-text-node scan above can never see.
-  const spanned = parseMarksAcrossChildren(newChildren);
+  const spanned = parseMarksAcrossChildren(newChildren, marks);
   if (spanned !== newChildren) modified = true;
 
   if (modified) {
@@ -123,12 +120,12 @@ function applyMarksToNode(node: { children?: unknown[] }): void {
  * nodes. Runs after per-node parsing, so anything left here is genuinely split.
  * Repeats until no more pairs are found, so nested and multiple spans resolve.
  */
-function parseMarksAcrossChildren(children: unknown[]): unknown[] {
+function parseMarksAcrossChildren(children: unknown[], marks: readonly MarkDefinition[]): unknown[] {
   let current = children;
   for (;;) {
     let wrappedThisRound: unknown[] | null = null;
-    for (const mark of MARKS) {
-      wrappedThisRound = tryWrapAcross(current, mark);
+    for (const mark of marks) {
+      wrappedThisRound = tryWrapAcross(current, mark, marks);
       if (wrappedThisRound !== null) break;
     }
     if (wrappedThisRound === null) return current;
@@ -138,31 +135,60 @@ function parseMarksAcrossChildren(children: unknown[]): unknown[] {
 
 
 /** Wrap the first cross-node pair for `mark`, or null if none exists. */
-function tryWrapAcross(children: unknown[], mark: MarkDefinition): unknown[] | null {
+function tryWrapAcross(children: unknown[], mark: MarkDefinition, marks: readonly MarkDefinition[]): unknown[] | null {
   for (let i = 0; i < children.length; i++) {
     const open = children[i];
     if (!isTextNode(open)) continue;
-    const openAt = findMarkerIn(open.value, mark, 0);
-    if (openAt === -1) continue;
+    // litemd: under the edge rule an opener that fails (`x== ` followed by a
+    // space) does not rule out a later opener in the same node, so each is
+    // tried; marks without the rule keep vmark's first-marker-only behaviour.
+    for (
+      let openAt = findMarkerIn(open.value, mark, 0);
+      openAt !== -1;
+      openAt = mark.noEdgeWhitespace ? findMarkerIn(open.value, mark, openAt + mark.markerLen) : -1
+    ) {
+      // The span can only grow as `j` advances, so whitespace already present in
+      // the opening node's tail rules out every closing candidate at once.
+      const head = open.value.slice(openAt + mark.markerLen);
+      if (!spanHeadIsOpenable(head, mark)) continue;
+      const close = findCloseAcross(children, i, head, mark);
+      if (close) return buildSpan(children, i, openAt, close.j, close.closeAt, mark, marks);
+    }
+  }
+  return null;
+}
 
-    // The span can only grow as `j` advances, so whitespace already present in
-    // the opening node's tail rules out every closing candidate at once.
-    if (!spanIsPairable(open.value.slice(openAt + mark.markerLen), mark)) continue;
-
-    for (let j = i + 1; j < children.length; j++) {
-      const between = children[j];
-      // A marker pair must not span code/math/raw-HTML — abort this opening.
-      if (isSkippableNode(between)) break;
-      if (!isTextNode(between)) continue;
-      const closeAt = findMarkerIn(between.value, mark, 0);
-      if (closeAt === -1) continue;
+/** The closing marker, in a later sibling, for an opener in `children[i]`. */
+function findCloseAcross(
+  children: unknown[],
+  i: number,
+  head: string,
+  mark: MarkDefinition,
+): { j: number; closeAt: number } | null {
+  for (let j = i + 1; j < children.length; j++) {
+    const between = children[j];
+    // A marker pair must not span code/math/raw-HTML — abort this opening.
+    if (isSkippableNode(between)) return null;
+    if (!isTextNode(between)) continue;
+    for (
+      let closeAt = findMarkerIn(between.value, mark, 0);
+      closeAt !== -1;
+      closeAt = mark.noEdgeWhitespace ? findMarkerIn(between.value, mark, closeAt + mark.markerLen) : -1
+    ) {
       // Same rule as the single-node scan, applied to everything the span
       // would swallow — otherwise `4~6 **bold** and 1~2` pairs across the
       // bold node that the per-text-node pass could not see (#1280).
       const swallowed =
         collectText(children.slice(i + 1, j)) + between.value.slice(0, closeAt);
-      if (!spanIsPairable(swallowed, mark)) break;
-      return buildSpan(children, i, openAt, j, closeAt, mark);
+      if (mark.noEdgeWhitespace) {
+        // litemd: the edge rule needs the WHOLE span, head included. A closer
+        // preceded by whitespace is skipped — a later one may still fit.
+        const span = head + swallowed;
+        if (/^\s/.test(span)) return null;
+        if (/\s$/.test(span)) continue;
+      }
+      if (!spanIsPairable(swallowed, mark)) return null;
+      return { j, closeAt };
     }
   }
   return null;
@@ -190,6 +216,7 @@ function buildSpan(
   j: number,
   closeAt: number,
   mark: MarkDefinition,
+  marks: readonly MarkDefinition[],
 ): unknown[] {
   const openText = (children[i] as Text).value;
   const closeText = (children[j] as Text).value;
@@ -205,7 +232,7 @@ function buildSpan(
     ...asText(beforeClose),
   ];
   // A nested split pair may live inside the span too (e.g. `==a ++b **x**++==`).
-  const markNode = { type: mark.name, children: parseMarksAcrossChildren(inner) };
+  const markNode = { type: mark.name, children: parseMarksAcrossChildren(inner, marks) };
 
   return [
     ...children.slice(0, i),

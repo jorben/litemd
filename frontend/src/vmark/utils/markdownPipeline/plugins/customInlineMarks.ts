@@ -37,7 +37,7 @@ export function isSkippableNode(node: unknown): boolean {
 }
 
 
-export function parseMarksInText(text: string): PhrasingContent[] {
+export function parseMarksInText(text: string, marks: readonly MarkDefinition[] = MARKS): PhrasingContent[] {
   const result: PhrasingContent[] = [];
   let position = 0;
 
@@ -47,7 +47,7 @@ export function parseMarksInText(text: string): PhrasingContent[] {
     let earliestStart = -1;
     let earliestEnd = -1;
 
-    for (const mark of MARKS) {
+    for (const mark of marks) {
       const pair = findMarkPair(text, mark, position);
       if (pair && (earliestStart === -1 || pair.start < earliestStart)) {
         earliestMark = mark;
@@ -76,7 +76,7 @@ export function parseMarksInText(text: string): PhrasingContent[] {
     const content = earliestMark.noUnescapedWhitespace
       ? unescapeWhitespace(rawContent)
       : rawContent;
-    const markNode = createMarkNode(earliestMark.name as MarkName, content);
+    const markNode = createMarkNode(earliestMark.name as MarkName, content, marks);
     result.push(markNode);
 
     // Continue from after the closing marker
@@ -87,8 +87,12 @@ export function parseMarksInText(text: string): PhrasingContent[] {
   return result.length > 0 ? result : [{ type: "text", value: text }];
 }
 
-function createMarkNode(name: MarkName, content: string): Subscript | Superscript | Highlight | Underline {
-  const children: PhrasingContent[] = parseMarksInText(content);
+function createMarkNode(
+  name: MarkName,
+  content: string,
+  marks: readonly MarkDefinition[],
+): Subscript | Superscript | Highlight | Underline {
+  const children: PhrasingContent[] = parseMarksInText(content, marks);
 
   switch (name) {
     case "subscript":

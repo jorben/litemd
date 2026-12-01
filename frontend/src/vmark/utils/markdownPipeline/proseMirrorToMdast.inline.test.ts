@@ -209,7 +209,7 @@ describe("proseMirrorToMdast inline", () => {
     expect(md).toContain("^2^");
   });
 
-  it.skip("serializes highlight text", () => { // litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留（src/vmark/test/litemdDivergence.ts）
+  it("serializes highlight text", () => { // litemd: D13 修订后重新启用（只启用 ==高亮==）
     const highlight = testSchema.mark("highlight");
     const md = pmToMarkdown([
       testSchema.node("paragraph", null, [

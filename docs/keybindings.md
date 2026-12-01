@@ -75,6 +75,7 @@ Windows 上 AltGr 等同 `Ctrl+Alt`：用 AltGr 输入的字符（如法语键�
 | 加粗 | `⌘B` | `Ctrl+B` |
 | 斜体 | `⌘I` | `Ctrl+I` |
 | 删除线 | `⇧⌘X` | `Ctrl+Shift+X` |
+| 高亮 | `⇧⌘H` | `Ctrl+Shift+H` |
 | 行内代码 | `` ⌃` `` | `` Ctrl+` `` |
 | 链接 | `⌘K` | `Ctrl+K` |
 | 清除格式 | `⌘\` | `Ctrl+\` |

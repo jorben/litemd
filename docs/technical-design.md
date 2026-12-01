@@ -407,7 +407,7 @@ vmark 的方言集中在 `markdownPipeline/dialectDescriptors.ts`，LiteMd 在�
 | 项 | vmark 现状 | LiteMd |
 |---|---|---|
 | `remarkGfm` 的 `singleTilde` | `false`，`~x~` 留给下标 | **改为默认值 `true`**，`~x~` 与 GitHub 一样是删除线 |
-| `remarkCustomInline`（`==高亮==` `~下标~` `^上标^` `++下划线++`） | 所有模式都加载 | **关闭**；这些写法作为普通文本原样保留。如果关闭影响 vmark 的其他模式，改为让它不识别任何标记 |
+| `remarkCustomInline`（`==高亮==` `~下标~` `^上标^` `++下划线++`） | 所有模式都加载 | 所有模式都加载，但**只启用 `highlight`**（`marks` 白名单 `LITEMD_CUSTOM_INLINE`，解析与序列化共用，D13 修订）；其余写法作为普通文本原样保留。高亮按 GFM 删除线的规则配对：`==` 内侧不能是空白，`a == b == c` 不是高亮；所见即所得里带首尾空格的高亮写回时把空格移到 `==` 外。序列化先把文本里的 `==` 都转义成 `\==`，再由已验证的 cosmetic pass 从后往前逐个去掉不需要的转义（每次都重新解析比对，一对 `==` 只留开头一个转义） |
 | `remarkWikiLinks` | 文档含 `[[` 时加载 | **关闭**；`[[...]]` 是普通文本 |
 | `remarkDisableSetextHeadings` | 只在 `hasAmbiguousListUnderline` 时启用（为了避免空列表项 `  -` 被误读成 setext 下划线），vmark 保真文档仍把 setext 标题列为现存缺陷 | M0 用语料确认现状；按 vmark README 给出的方向修：读入时保留 setext，只对 `  -` 的误读做特殊处理。未改动的 setext 标题由保真写回层原样保留 |
 | 脚注删除后的自动重新编号（`footnotePopup/cleanupOnEdit.ts` 的 `appendTransaction`） | 删除一个引用时，会把所有引用重新编号，并在文末重建全部定义 | **不装这个 `appendTransaction`**，只保留悬停弹窗。删除引用后留下的孤立定义不影响渲染，也不会改动其他块 |
@@ -427,7 +427,7 @@ vmark 的方言集中在 `markdownPipeline/dialectDescriptors.ts`，LiteMd 在�
 | 查找 | `search`（F7.2/F7.3） |
 | 图片 | `imageHandler`（粘贴/拖入，宿主端口接到 `Assets.saveImage` / `importDropped`） |
 
-**不迁入**：`highlight`、`subscript/superscript`、`underline`（D13；`<u>`、`<sup>` 等原始 HTML 由 vmark 的行内 HTML 节点原样保留）、`aiSuggestion`、`wikiLink*`、`multiCursor`（所见即所得模式下的多光标）、`focusMode`、`typewriterMode`、`lint`、`agentJournal/wysiwygProvenance`、`sourcePeekInline`、`markmap`、`graphviz`、`blockAudio/Video`、`videoEmbed`、`mediaPopup`、`cjkLetterSpacing`（PRD F5.9 为 P2）、`showInvisibles`、`tableOfContents`、`workflow*` 等。
+**不迁入**：`subscript/superscript`、`underline`（D13；`highlight` 由 LiteMd 自己的 `frontend/src/editor/highlight.ts` 提供，渲染为 `<mark>`；`<u>`、`<sup>` 等原始 HTML 由 vmark 的行内 HTML 节点原样保留）、`aiSuggestion`、`wikiLink*`、`multiCursor`（所见即所得模式下的多光标）、`focusMode`、`typewriterMode`、`lint`、`agentJournal/wysiwygProvenance`、`sourcePeekInline`、`markmap`、`graphviz`、`blockAudio/Video`、`videoEmbed`、`mediaPopup`、`cjkLetterSpacing`（PRD F5.9 为 P2）、`showInvisibles`、`tableOfContents`、`workflow*` 等。
 
 扩展裁掉之后，schema 里没有对应的节点和标记；第 4.3 节已在解析阶段关掉这些语法，保证不会生成 schema 不认识的节点。迁入的 `schemaCoverage.test.ts` 要改成按 LiteMd 的扩展清单检查。
 
@@ -578,7 +578,7 @@ interface Baseline {
   3. 编辑 → 撤销 → 序列化：逐字节等于原文，100%；
   4. 连续多轮编辑（每轮后更新基线）：每轮的 diff 只落在当轮被编辑的块内；
   5. 规范序列化 → 重新解析：文档结构不变（管线自身的往返正确性，沿用 vmark 的 `roundtripFidelity`、`referenceConformance`）；
-  6. 方言用例：`~x~` 是删除线；`==x==` `^x^` `++x++` `[[x]]` 原样保留；setext 标题被识别为标题；删除脚注引用不改动其他块。
+  6. 方言用例：`~x~` 是删除线；`==x==` 是高亮（`a == b` 等不配对的 `==` 原样保留、不转义）；`^x^` `++x++` `[[x]]` 原样保留；setext 标题被识别为标题；删除脚注引用不改动其他块。
 - 每个失败用例输出原因分类，作为改进依据。
 
 ## 7. 安全设计（NF5）

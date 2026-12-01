@@ -722,6 +722,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     bold: () => wys((c) => c.toggleBold().run()),
     italic: () => wys((c) => c.toggleItalic().run()),
     strike: () => wys((c) => c.toggleStrike().run()),
+    highlight: () => wys((c) => c.toggleHighlight().run()),
     "inline-code": () => wys((c) => c.toggleCode().run()),
     "clear-format": () => wys((c) => c.unsetAllMarks().run()),
     link: () => openLinkCreate(),
@@ -826,6 +827,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
       toolbar.setAttribute("aria-label", t("格式"));
       const items: Array<[string, string, string]> = [
         ["bold", "<b>B</b>", t("加粗")], ["italic", "<i>I</i>", t("斜体")], ["strike", "<s>S</s>", t("删除线")],
+        ["highlight", "<mark>H</mark>", t("高亮")],
         ["inline-code", "&lt;/&gt;", t("行内代码")], ["link", "🔗", t("链接")],
         ["heading-1", "H1", t("标题 1")], ["heading-2", "H2", t("标题 2")], ["heading-3", "H3", t("标题 3")], ["paragraph", "¶", t("正文")],
       ];
@@ -846,7 +848,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     toolbar.style.top = `${top}px`;
     toolbar.querySelectorAll<HTMLButtonElement>("[data-cmd]").forEach((btn) => {
       const id = btn.dataset.cmd!;
-      const mark = { bold: "bold", italic: "italic", strike: "strike", "inline-code": "code", link: "link" }[id];
+      const mark = { bold: "bold", italic: "italic", strike: "strike", highlight: "highlight", "inline-code": "code", link: "link" }[id];
       const on = mark ? rich.editor.isActive(mark) : id.startsWith("heading-") ? rich.editor.isActive("heading", { level: Number(id.slice(8)) }) : false;
       btn.setAttribute("aria-pressed", String(on));
     });

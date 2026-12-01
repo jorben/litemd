@@ -1,6 +1,6 @@
 // LiteMd 的所见即所得扩展装配（技术方案 4.1 节第 3 条、4.4 节）。
 // 参照 vmark services/assembly/tiptapExtensions.ts 的 buildExtensionList，只装配 LiteMd 需要的扩展：
-//   不装 highlight / subscript / superscript / underline / wikiLink（D13）、toc、音视频、videoEmbed、
+//   不装 subscript / superscript / underline / wikiLink（D13；highlight 已启用，见 ./highlight.ts）、toc、音视频、videoEmbed、
 //   aiSuggestion、focusMode、typewriterMode、lint、multiCursor、sourcePeekInline、cjkLetterSpacing、
 //   showInvisibles、mediaHandler、editorContextMenu（M2 由 LiteMd 自己的右键菜单替代）。
 // 脚注重新编号属于 footnotePopup/cleanupOnEdit，不在这里注册（技术方案 4.3 节）。
@@ -45,6 +45,7 @@ import { listBackspaceExtension } from "@/plugins/listBackspace/tiptap";
 import { listClickFixExtension } from "@/plugins/listClickFix/tiptap";
 import { safeBlockSplitExtension } from "@/plugins/safeBlockSplit/tiptap";
 import { newlineBehaviorExtension } from "./newlineBehavior";
+import { Highlight } from "./highlight";
 import { blockBackspaceExtension } from "./blockBackspace";
 import { blockEscapeExtension } from "@/plugins/blockEscape";
 import { tabIndentExtension } from "@/plugins/tabIndent/tiptap";
@@ -107,6 +108,7 @@ export function buildExtensions(): Extensions {
     vmarkLinkExtension,
     CJKBold.extend({ keepOnSplit: false }),
     CJKItalic.extend({ keepOnSplit: false }),
+    Highlight,
     ParagraphWithSourceLine,
     HeadingWithSourceLine,
     CodeBlockWithSourceLine,
