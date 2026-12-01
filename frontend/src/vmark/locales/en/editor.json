@@ -340,6 +340,8 @@
   "tableMenu.formatTable": "Format Table",
   "tableMenu.fitToWidth": "Fit to Width",
   "tableMenu.naturalWidth": "Natural Width",
+  "tableMenu.rowActions": "Row actions",
+  "tableMenu.colActions": "Column actions",
   "terminal.processExited": "[Process exited with code {{code}}]",
   "terminal.pressAnyKeyToRestart": "Press any key to restart…",
   "terminal.failedToStart": "Failed to start shell: {{error}}",

@@ -21,13 +21,19 @@
 import { hostSettings } from "@/plugins/shared/hostSettings";
 import i18n from "@/i18n";
 import type { EditorView } from "@tiptap/pm/view";
-import { alignColumn, type TableAlignment, addColLeft, addColRight, addRowAbove, addRowBelow, deleteCurrentColumn, deleteCurrentRow, deleteCurrentTable, formatTable, isCurrentTableFitToWidth, toggleFitToWidth } from "./tableActions.tiptap";
+import { alignColumn, type TableAlignment, addColLeft, addColRight, addRowAbove, addRowBelow, deleteCurrentColumn, deleteCurrentRow, deleteCurrentTable, formatTable, getTableInfo, isCurrentTableFitToWidth, toggleFitToWidth } from "./tableActions.tiptap";
 import { icons } from "@/utils/icons";
 import { getPopupHostForDom, toHostCoordsForDom } from "@/plugins/shared/popupHostDom";
 import { clampMenuPosition, viewportMenuBounds } from "@/utils/menuPosition";
 
 /** Gap kept between the menu and the editor container's bottom edge (~1em). */
 const EDITOR_BOTTOM_GAP = 16;
+
+/**
+ * litemd: which menu to build. "all" is the right-click menu; "row" / "col" are the short menus
+ * opened from the row / column grips (tableGrips.ts), acting on the selected row / column.
+ */
+export type TableMenuVariant = "all" | "row" | "col";
 
 interface MenuAction {
   label: string;
@@ -42,6 +48,8 @@ export class TiptapTableContextMenu {
   private editorView: EditorView;
   private isVisible = false;
   private host: HTMLElement | null = null;
+  /** litemd: called after the menu hides (the grips drop their pressed state). */
+  onHide: (() => void) | null = null;
 
   constructor(view: EditorView) {
     this.editorView = view;
@@ -62,8 +70,48 @@ export class TiptapTableContextMenu {
     return container;
   }
 
-  private buildMenu(): void {
+  /** litemd: true while the menu is on screen. */
+  get visible(): boolean {
+    return this.isVisible;
+  }
+
+  /**
+   * litemd: the grip menus. GFM needs a header row, so the header row offers no "insert above" /
+   * "delete row"; a delete that would leave only the header (or no column) is labelled
+   * "Delete Table" — that is what deleteCurrentRow does then, and the label must not hide it.
+   */
+  private gripActions(variant: "row" | "col"): MenuAction[] {
+    const view = this.editorView;
+    const info = getTableInfo(view);
+    /* v8 ignore next -- @preserve the grip sets a cell selection inside the table before opening */
+    if (!info) return [];
+    const deleteTable: MenuAction = { label: i18n.t("editor:tableMenu.deleteTable"), icon: icons.deleteTable, action: () => deleteCurrentTable(view), danger: true };
+    if (variant === "row") {
+      const header = info.rowIndex === 0;
+      const actions: MenuAction[] = [];
+      if (!header) actions.push({ label: i18n.t("editor:tableMenu.insertRowAbove"), icon: icons.rowAbove, action: () => addRowAbove(view) });
+      actions.push({ label: i18n.t("editor:tableMenu.insertRowBelow"), icon: icons.rowBelow, action: () => addRowBelow(view), dividerAfter: true });
+      actions.push(header || info.numRows <= 2 ? deleteTable : { label: i18n.t("editor:tableMenu.deleteRow"), icon: icons.deleteRow, action: () => deleteCurrentRow(view), danger: true });
+      return actions;
+    }
+    const align = (alignment: TableAlignment) => () => alignColumn(view, alignment, false);
+    return [
+      { label: i18n.t("editor:tableMenu.insertColLeft"), icon: icons.colLeft, action: () => addColLeft(view) },
+      { label: i18n.t("editor:tableMenu.insertColRight"), icon: icons.colRight, action: () => addColRight(view), dividerAfter: true },
+      { label: i18n.t("editor:tableMenu.alignColLeft"), icon: icons.alignLeft, action: align("left") },
+      { label: i18n.t("editor:tableMenu.alignColCenter"), icon: icons.alignCenter, action: align("center") },
+      { label: i18n.t("editor:tableMenu.alignColRight"), icon: icons.alignRight, action: align("right"), dividerAfter: true },
+      info.numCols <= 1 ? deleteTable : { label: i18n.t("editor:tableMenu.deleteCol"), icon: icons.deleteCol, action: () => deleteCurrentColumn(view), danger: true },
+    ];
+  }
+
+  private buildMenu(variant: TableMenuVariant = "all"): void {
     this.container.innerHTML = "";
+
+    if (variant !== "all") {
+      this.renderActions(this.gripActions(variant));
+      return;
+    }
 
     const alignCol = (alignment: TableAlignment) => () => alignColumn(this.editorView, alignment, false);
     const alignAll = (alignment: TableAlignment) => () => alignColumn(this.editorView, alignment, true);
@@ -96,6 +144,10 @@ export class TiptapTableContextMenu {
       });
     }
 
+    this.renderActions(actions);
+  }
+
+  private renderActions(actions: MenuAction[]): void {
     for (const item of actions) {
       const menuItem = document.createElement("button");
       menuItem.className = `table-context-menu-item${item.danger ? " table-context-menu-item-danger" : ""}`;
@@ -129,8 +181,9 @@ export class TiptapTableContextMenu {
     }
   }
 
-  show(x: number, y: number) {
-    this.buildMenu();
+  show(x: number, y: number, variant: TableMenuVariant = "all") {
+    this.buildMenu(variant);
+    this.container.dataset.variant = variant;
 
     // Mount to editor container if available, otherwise document.body
     this.host = getPopupHostForDom(this.editorView.dom) ?? document.body;
@@ -178,9 +231,11 @@ export class TiptapTableContextMenu {
   }
 
   hide() {
+    const wasVisible = this.isVisible;
     this.container.style.display = "none";
     this.isVisible = false;
     this.host = null;
+    if (wasVisible) this.onHide?.();
   }
 
   private handleClickOutside = (e: MouseEvent) => {

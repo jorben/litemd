@@ -149,3 +149,70 @@
   opacity: 0.8;
 }
 
+
+/* ===========================================
+ * litemd: Row / Column Grips (tableGrips.ts)
+ * =========================================== */
+
+/* On document.body, centred on the row's left border / the column's top border.
+   Below the floating format bar (.lm-fmtbar, z-index 50) and every menu. */
+.table-grip {
+  position: fixed;
+  z-index: 40;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--border-color);
+  border-radius: 4px;
+  background: var(--bg-color);
+  color: var(--text-tertiary);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
+  cursor: var(--cursor-interactive, default);
+  -webkit-user-select: none;
+  user-select: none;
+  transition: background var(--duration-fast), color var(--duration-fast), border-color var(--duration-fast);
+}
+
+.table-grip[data-visible] {
+  display: flex;
+}
+
+.table-grip-row {
+  width: 12px;
+  height: 24px;
+}
+
+.table-grip-col {
+  width: 24px;
+  height: 12px;
+}
+
+.table-grip-row svg {
+  width: 4px;
+  height: 14px;
+  fill: currentColor;
+}
+
+.table-grip-col svg {
+  width: 14px;
+  height: 4px;
+  fill: currentColor;
+}
+
+.table-grip:hover,
+.table-grip[aria-expanded="true"] {
+  border-color: var(--primary-color);
+  background: var(--primary-color);
+  color: #fff;
+}
+
+/* Cell selection (the row / column a grip selected). editor.css sets only the colour of
+   ::after; without content and a box the pseudo-element never paints. */
+.tiptap-editor .ProseMirror .selectedCell::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
