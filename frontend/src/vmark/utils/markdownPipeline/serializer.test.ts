@@ -126,7 +126,7 @@ $$`;
   });
 
   describe("custom inline round-trip", () => {
-    it.skip("round-trips highlight ==text==", () => { // litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留（src/vmark/test/litemdDivergence.ts）
+    it("round-trips highlight ==text==", () => { // litemd: D13 修订后重新启用（只启用 ==高亮==）
       const input = "==highlighted==";
       const mdast = parseMarkdownToMdast(input);
       const output = serializeMdastToMarkdown(mdast);

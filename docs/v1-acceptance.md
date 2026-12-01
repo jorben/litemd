@@ -76,7 +76,8 @@
 | F4.8 提示块 | P1 | 完成 | M2 e2e |
 | F4.9 details | P1 | 完成 | M2 e2e |
 | F4.10 原始 HTML | P1 | 完成 | DOMPurify extended 白名单；M2 e2e 无任何 `on*` 属性（`security.test.ts` 23 项） |
-| F4.11 未识别语法原样保留 | P0 | 完成 | `dialect.test.ts`（`==高亮==`、`^上标^`、`++下划线++`、`[[wiki]]`、`[TOC]`） |
+| F4.11 未识别语法原样保留 | P0 | 完成 | `dialect.test.ts`（`^上标^`、`++下划线++`、`[[wiki]]`、`[TOC]`） |
+| F4.12 `==高亮==` | P1 | 完成 | `dialect.test.ts`（解析、写回、`a == b` 不配对且不转义、所见即所得加高亮）；格式菜单 / 浮动工具栏 / 状态栏格式链 |
 
 ### F5 编辑
 

@@ -141,6 +141,31 @@ function collectEscapeEdits(
   return edits;
 }
 
+/**
+ * litemd: `\==` escapes written by the highlight rule (plugins/customInline.ts).
+ * That rule escapes every `==` in text, because whether one could pair is a
+ * question about the whole paragraph; most cannot (`a == b`), so the escape is
+ * usually noise. Kept as a separate tier from the other strips: when one
+ * `\==` is really needed, only these are kept, not every cosmetic edit.
+ */
+function collectHighlightEscapeEdits(
+  markdown: string,
+  ranges: Array<[number, number]>
+): CosmeticEdit[] {
+  const edits: CosmeticEdit[] = [];
+  for (let at = markdown.indexOf("\\=="); at !== -1; at = markdown.indexOf("\\==", at + 3)) {
+    let run = 1;
+    while (markdown[at - run] === "\\") run += 1;
+    if (run % 2 === 0) continue; // `\\==`: the backslash is itself escaped
+    if (isInsideCodeRange(ranges, at)) continue;
+    edits.push({ start: at, end: at + 2, replacement: "=" });
+  }
+  return edits;
+}
+
+/** At most this many `\==` are stripped one by one (each is a re-parse). */
+const HIGHLIGHT_STRIP_TRIES = 16;
+
 /** Apply non-overlapping, ascending edits to a string. */
 function applyEdits(markdown: string, edits: CosmeticEdit[]): string {
   let out = "";
@@ -229,14 +254,42 @@ export function applyCosmeticPassWithEdits(markdown: string): { text: string; ed
   const ranges = buildCodeRanges(markdown);
   const entityEdits = collectEntityEdits(markdown, ranges);
   const escapeEdits = collectEscapeEdits(markdown, ranges);
-  if (!entityEdits.length && !escapeEdits.length) return unchanged;
+  const highlightEdits = collectHighlightEscapeEdits(markdown, ranges); // litemd
+  if (!entityEdits.length && !escapeEdits.length && !highlightEdits.length) return unchanged;
 
   const reference = normalizedParse(markdown);
   if (reference === null) return unchanged;
 
-  const allEdits = [...entityEdits, ...escapeEdits].sort((a, b) => a.start - b.start);
+  const byStart = (a: CosmeticEdit, b: CosmeticEdit) => a.start - b.start;
+  const allEdits = [...entityEdits, ...escapeEdits, ...highlightEdits].sort(byStart);
   const full = applyEdits(markdown, allEdits);
   if (normalizedParse(full) === reference) return { text: full, edits: allEdits };
+
+  // litemd: a needed `\==` must not cost the other strips — and of a pair
+  // only one escape is needed. Strip them one at a time, last first, keeping
+  // each strip that still reads back the same: `\==a\==` becomes `\==a==`,
+  // the spelling an author writes. Bounded, since each try is a re-parse.
+  if (highlightEdits.length) {
+    let kept = [...entityEdits, ...escapeEdits].sort(byStart);
+    let keptText = applyEdits(markdown, kept);
+    if (kept.length && normalizedParse(keptText) !== reference) {
+      const entityOnly = applyEdits(markdown, entityEdits);
+      const entitiesHold = escapeEdits.length > 0 && entityEdits.length > 0 && normalizedParse(entityOnly) === reference;
+      kept = entitiesHold ? [...entityEdits] : [];
+      keptText = entitiesHold ? entityOnly : markdown;
+    }
+    const tries = highlightEdits.length <= HIGHLIGHT_STRIP_TRIES ? [...highlightEdits].reverse() : [];
+    for (const edit of tries) {
+      const candidate = [...kept, edit].sort(byStart);
+      const text = applyEdits(markdown, candidate);
+      if (normalizedParse(text) === reference) {
+        kept = candidate;
+        keptText = text;
+      }
+    }
+    if (kept.length) return { text: keptText, edits: kept };
+    return unchanged;
+  }
 
   if (escapeEdits.length && entityEdits.length) {
     const entityOnly = applyEdits(markdown, entityEdits);

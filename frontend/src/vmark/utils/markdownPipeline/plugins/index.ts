@@ -6,7 +6,7 @@
  * @module utils/markdownPipeline/plugins
  */
 
-export { remarkCustomInline } from "./customInline";
+export { remarkCustomInline, LITEMD_CUSTOM_INLINE } from "./customInline";
 export { remarkWikiLinks } from "./wikiLinks";
 export { remarkDetailsBlock } from "./detailsBlock";
 export { remarkResolveReferences } from "./resolveReferences";

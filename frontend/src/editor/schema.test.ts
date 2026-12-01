@@ -9,7 +9,7 @@ describe("LiteMd 扩展清单生成的 schema", () => {
     const real = getSchema(buildExtensions());
     const want = testSchema; // 管线自带的节点清单
     const missing: string[] = [];
-    const notUsed = new Set(["wikiLink", "highlight", "subscript", "superscript", "underline"]); // D13
+    const notUsed = new Set(["wikiLink", "subscript", "superscript", "underline"]); // D13（highlight 已启用）
     for (const [name, type] of Object.entries(want.nodes)) {
       if (notUsed.has(name)) continue;
       const got = real.nodes[name];

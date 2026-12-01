@@ -26,8 +26,8 @@ import { analyzeContent, type ContentAnalysis } from "./remarkPlugins";
  * - remarkWikiLinks: Only if document contains `[[`
  * - remarkDetailsBlock: Only if document contains `<details`
  *
- * Custom inline syntax (==highlight==, ~sub~, ^sup^, ++underline++)
- * is handled via remarkCustomInline plugin (always loaded, lightweight).
+ * Custom inline syntax is handled via remarkCustomInline (always loaded,
+ * lightweight); litemd enables only ==highlight== (dialectDescriptors.ts).
  */
 function buildProcessor(analysis: ContentAnalysis, preserveLineBreaks: boolean) {
   // The plugin set — and every delta between modes — lives in `dialect.ts`.

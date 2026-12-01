@@ -180,7 +180,7 @@ describe("customInline remark plugin", () => {
   });
 
   describe("highlight ==text==", () => {
-    it.skip("parses highlight syntax", () => { // litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留（src/vmark/test/litemdDivergence.ts）
+    it("parses highlight syntax", () => { // litemd: D13 修订后重新启用（只启用 ==高亮==）
       const mdast = parseMarkdownToMdast("This is ==important== text");
 
       const para = mdast.children[0];
@@ -193,7 +193,7 @@ describe("customInline remark plugin", () => {
       expect(highlightNode).toBeDefined();
     });
 
-    it.skip("serializes highlight back to ==text==", () => { // litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留（src/vmark/test/litemdDivergence.ts）
+    it("serializes highlight back to ==text==", () => { // litemd: D13 修订后重新启用（只启用 ==高亮==）
       const mdast = parseMarkdownToMdast("==important==");
       const md = serializeMdastToMarkdown(mdast);
 

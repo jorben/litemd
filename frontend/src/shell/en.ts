@@ -58,7 +58,7 @@ export const EN: Record<string, string> = {
   "LiteMd {v} 已下载": "LiteMd {v} downloaded", "重启后完成更新，未保存的内容会先保存。": "Restart to finish updating. Unsaved changes are saved first.",
   "立即重启": "Restart Now",
   // 格式栏
-  "格式": "Format", "加粗": "Bold", "斜体": "Italic", "删除线": "Strikethrough", "行内代码": "Inline Code", "链接": "Link",
+  "格式": "Format", "加粗": "Bold", "斜体": "Italic", "删除线": "Strikethrough", "高亮": "Highlight", "行内代码": "Inline Code", "链接": "Link",
   "标题 1": "Heading 1", "标题 2": "Heading 2", "标题 3": "Heading 3", "正文": "Paragraph",
   // 导出
   "导出 HTML": "Export HTML", "导出 PDF": "Export PDF", "导出…": "Export…", "导出失败": "Export failed", "本地图片": "Local images",

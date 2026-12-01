@@ -23,7 +23,34 @@ describe("D13 方言", () => {
     }
   });
 
-  it.each(["这是 ==高亮== 文本", "x^2^ 上标", "++下划线++ 写法", "见 [[内部链接]] 一节", "[TOC]"])(
+  it.each(["这是 ==高亮== 文本", "中文==紧贴==高亮", "==**加粗**的高亮==", "==甲== 与 ==乙==", "> 引用里的 ==高亮=="])("%s 中的 ==…== 是高亮，规范序列化写回原文", (line) => {
+    const md = `${line}\n`;
+    const doc = parseMarkdown(schema, md);
+    expect(marksIn(doc)).toContain("highlight");
+    expect(serializeMarkdown(schema, doc)).toBe(md);
+  });
+
+  it("高亮之外的 == 不变成高亮；作为普通文本写回时不被转义", () => {
+    for (const line of ["a == b 是比较", "只有开头 ==没有结尾", "\\==转义== 的不是高亮", "代码 `==x==` 里不是高亮"]) {
+      const md = `${line}\n`;
+      const doc = parseMarkdown(schema, md);
+      expect(marksIn(doc)).not.toContain("highlight");
+      expect(serializeMarkdown(schema, doc)).toBe(md);
+    }
+  });
+
+  it("所见即所得里加上的高亮写成 ==…==；文本里的 ==…== 写回时转义，不会变成高亮", () => {
+    const hl = schema.marks.highlight!;
+    const doc = schema.node("doc", null, [
+      schema.node("paragraph", null, [schema.text("前 "), schema.text("重点", [hl.create()]), schema.text(" 后 ==字面==")]),
+    ]);
+    const md = serializeMarkdown(schema, doc);
+    expect(md).toBe("前 ==重点== 后 \\==字面==\n");
+    expect(marksIn(parseMarkdown(schema, md))).toEqual(["highlight"]);
+    expect(parseMarkdown(schema, md).textContent).toBe("前 重点 后 ==字面==");
+  });
+
+  it.each(["x^2^ 上标", "++下划线++ 写法", "见 [[内部链接]] 一节", "[TOC]"])(
     "%s 按普通文本原样保留，规范序列化也不转义",
     (line) => {
       const md = `${line}\n`;

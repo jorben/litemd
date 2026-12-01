@@ -2,7 +2,7 @@
 // 每一项都有原因；被跳过的用例在 vitest 报告中显示为 skipped，不会静默消失。
 // 汇总见 docs/m0-report.md「迁入测试的处理」。
 
-/** D13：vmark 扩展语法（==高亮== ~下标~ ^上标^ ++下划线++ [[wiki]]）在 LiteMd 中不启用。 */
+/** D13：vmark 扩展语法（~下标~ ^上标^ ++下划线++ [[wiki]]）在 LiteMd 中不启用（==高亮== 已在 D13 修订后启用）。 */
 export const D13 = "litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留";
 /** 技术方案 4.4 节：不迁 toc、blockVideo、blockAudio、videoEmbed 扩展。 */
 export const NOT_MIGRATED = "litemd: 技术方案 4.4 节 — 不迁 toc / 音视频 / 视频嵌入节点";

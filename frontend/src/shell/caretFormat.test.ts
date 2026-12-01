@@ -64,6 +64,7 @@ describe("光标格式轻提示", () => {
   it("行内格式按固定顺序列出", () => {
     expect(at("普通**加粗文字**普通", "粗文").marks).toEqual(["加粗"]);
     expect(at("一段 ***粗斜体字*** 结束", "斜体").marks).toEqual(["加粗", "斜体"]);
+    expect(at("一段 ==**高亮加粗**== 结束", "亮加").marks).toEqual(["加粗", "高亮"]);
     expect(at("见 [链接文字](https://example.com) 结束", "接文").marks).toEqual(["链接"]);
     expect(at("用 `inline` 代码", "nli").marks).toEqual(["行内代码"]);
     expect(at("~~删掉的字~~", "掉的").marks).toEqual(["删除线"]);

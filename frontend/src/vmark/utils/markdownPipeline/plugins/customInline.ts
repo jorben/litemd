@@ -72,8 +72,27 @@ import {
   customInlineFromMarkdown,
   type FromMarkdownExtension,
 } from "./customInlineTransform";
+import { MARKS, type MarkDefinition } from "./markPairing";
 
-export const remarkCustomInline: Plugin<[], Root> = function () {
+export type CustomInlineMarkName = MarkDefinition["name"];
+
+/**
+ * litemd: `marks` 是启用的标记白名单，解析与序列化两侧同时收窄。LiteMd 只启用
+ * `highlight`（`==高亮==`）；`~` `^` `++` 仍按普通文本原样保留（D13），`~x~` 由 GFM 读作删除线。
+ * 不传时全部启用，与 vmark 一致。
+ */
+export interface CustomInlineOptions {
+  marks?: readonly CustomInlineMarkName[];
+}
+
+/** litemd: LiteMd 方言启用的自定义行内标记——解析（各模式）与序列化共用这一份。 */
+export const LITEMD_CUSTOM_INLINE: CustomInlineOptions = { marks: ["highlight"] };
+
+export const remarkCustomInline: Plugin<[CustomInlineOptions?], Root> = function (options) {
+  const enabled = options?.marks
+    ? MARKS.filter((mark) => options.marks!.includes(mark.name))
+    : MARKS;
+
   const data = this.data() as {
     fromMarkdownExtensions?: FromMarkdownExtension[];
     toMarkdownExtensions?: ToMarkdownExtension[];
@@ -82,11 +101,32 @@ export const remarkCustomInline: Plugin<[], Root> = function () {
   data.fromMarkdownExtensions = data.fromMarkdownExtensions ?? [];
   data.toMarkdownExtensions = data.toMarkdownExtensions ?? [];
 
-  data.fromMarkdownExtensions.push(customInlineFromMarkdown());
-  data.toMarkdownExtensions.push(customInlineToMarkdown());
+  data.fromMarkdownExtensions.push(customInlineFromMarkdown(enabled));
+  data.toMarkdownExtensions.push(customInlineToMarkdown(new Set(enabled.map((mark) => mark.name))));
 };
 
-function customInlineToMarkdown(): ToMarkdownExtension {
+/** Keep only the handlers and escaping rules of the enabled marks (litemd). */
+function customInlineToMarkdown(enabled: ReadonlySet<CustomInlineMarkName>): ToMarkdownExtension {
+  const all = allCustomInlineToMarkdown();
+  const handlers = Object.fromEntries(
+    Object.entries(all.handlers ?? {}).filter(([name]) => enabled.has(name as CustomInlineMarkName)),
+  );
+  const unsafe = (all.unsafe ?? []).filter((rule) => {
+    const owner = UNSAFE_OWNER[rule.character];
+    return owner === undefined || enabled.has(owner);
+  });
+  return { handlers, unsafe };
+}
+
+/** Which mark each escaping rule protects. GFM keeps its own blanket `~` rule. */
+const UNSAFE_OWNER: Record<string, CustomInlineMarkName> = {
+  "~": "subscript",
+  "^": "superscript",
+  "=": "highlight",
+  "+": "underline",
+};
+
+function allCustomInlineToMarkdown(): ToMarkdownExtension {
   return {
     handlers: {
       // The single-character marks escape spaces in their content. The parser

@@ -139,7 +139,7 @@ describe("parseInlineMarkdown", () => {
   });
 
   describe("custom inline marks", () => {
-    it.skip("parses highlight ==text==", () => { // litemd: D13 — vmark 扩展语法不启用，按普通文本原样保留（src/vmark/test/litemdDivergence.ts）
+    it("parses highlight ==text==", () => { // litemd: D13 修订后重新启用（只启用 ==高亮==）
       // = is in the fast-path regex so ==highlight== reaches remark and
       // the customInline transform.
       const result = parseInlineMarkdown("==highlighted==");

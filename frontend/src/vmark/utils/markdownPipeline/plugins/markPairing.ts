@@ -36,11 +36,18 @@ export interface MarkDefinition {
    * spanning words is their normal use.
    */
   readonly noUnescapedWhitespace?: boolean;
+  /**
+   * litemd: the span may not begin or end with whitespace — the flanking rule
+   * GFM applies to `~~`. Without it `a == b == c` (a comparison in prose)
+   * highlighted ` b `, and `\==literal== and real ==x==` paired the stray
+   * closer with the real opener, highlighting ` and real `.
+   */
+  readonly noEdgeWhitespace?: boolean;
 }
 
 
 export const MARKS: readonly MarkDefinition[] = [
-  { name: "highlight", marker: "==", markerLen: 2 },
+  { name: "highlight", marker: "==", markerLen: 2, noEdgeWhitespace: true }, // litemd: noEdgeWhitespace
   { name: "underline", marker: "++", markerLen: 2 },
   { name: "superscript", marker: "^", markerLen: 1, noUnescapedWhitespace: true },
   { name: "subscript", marker: "~", markerLen: 1, skipDouble: true, noUnescapedWhitespace: true },
@@ -67,9 +74,19 @@ export function unescapeWhitespace(span: string): string {
   return span.replace(/\\(\s)/g, "$1");
 }
 
-/** Is this a valid span for `mark`, per its whitespace rule? */
+/** Is this a valid span for `mark`, per its whitespace rules? */
 export function spanIsPairable(span: string, mark: MarkDefinition): boolean {
+  if (mark.noEdgeWhitespace && (/^\s/.test(span) || /\s$/.test(span))) return false;
   return !mark.noUnescapedWhitespace || !hasUnescapedWhitespace(span);
+}
+
+/**
+ * Can a span that STARTS with `head` still become valid? The leading-edge half
+ * of the rules — used before the closing marker is known (litemd).
+ */
+export function spanHeadIsOpenable(head: string, mark: MarkDefinition): boolean {
+  if (mark.noEdgeWhitespace && /^\s/.test(head)) return false;
+  return !mark.noUnescapedWhitespace || !hasUnescapedWhitespace(head);
 }
 
 /** Index of the first usable marker in `text`, respecting `skipDouble`, or -1. */
@@ -97,6 +114,13 @@ export function findMarkPair(
   while (startIdx < text.length) {
     const foundStart = text.indexOf(mark.marker, startIdx);
     if (foundStart === -1) return null;
+
+    // litemd: an opener followed by whitespace can never pair — skip it
+    // without scanning every closer after it.
+    if (mark.noEdgeWhitespace && /\s/.test(text[foundStart + mark.markerLen] ?? "")) {
+      startIdx = foundStart + 1;
+      continue;
+    }
 
     // Skip if this is a double marker when skipDouble is set
     if (mark.skipDouble && mark.markerLen === 1 && text[foundStart + 1] === mark.marker) {

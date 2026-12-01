@@ -1411,6 +1411,26 @@
    "reason": "Custom inline extensions: VMark reads ==highlight==, ~sub~, ^sup^ and underline spans as dedicated nodes, splitting the text run; the stock reference reads fewer, plainer children."
   },
   {
+   "exampleId": "vmark-custom-inline-all",
+   "path": "root.children[0]",
+   "kind": "child-count",
+   "detail": "4 vs 3",
+   "vmarkValue": 4,
+   "referenceValue": 3,
+   "verdict": "extension",
+   "reason": "litemd: D13 revised — LiteMd reads ==hi== as a highlight node (the only custom inline mark it enables), splitting the text run the stock reference keeps whole; ~sub~ stays GFM strikethrough, ^sup^ and ++under++ stay text."
+  },
+  {
+   "exampleId": "vmark-custom-inline-all",
+   "path": "root.children[0].children[2]",
+   "kind": "type",
+   "detail": "delete vs text",
+   "vmarkValue": "delete",
+   "referenceValue": "text",
+   "verdict": "extension",
+   "reason": "litemd: D13 revised — the leading ==hi== highlight shifts sibling indexes, so LiteMd's GFM strikethrough for ~sub~ sits at index 2 where the reference still has the text run after it."
+  },
+  {
    "exampleId": "vmark-details-simple",
    "path": "root",
    "kind": "child-count",

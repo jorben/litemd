@@ -133,6 +133,7 @@ func build(mac bool) []Spec {
 		wys("bold", "加粗", "CmdOrCtrl+B"),
 		wys("italic", "斜体", "CmdOrCtrl+I"),
 		wys("strike", "删除线", "CmdOrCtrl+Shift+X"),
+		wys("highlight", "高亮", "CmdOrCtrl+Shift+H"),
 		wys("inline-code", "行内代码", "Ctrl+`"),
 		wys("link", "链接…", "CmdOrCtrl+K"),
 		sep(),

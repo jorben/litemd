@@ -43,7 +43,7 @@ export function blockLabel($pos: ResolvedPos): BlockStep | null {
   return blockChain($pos).at(-1) ?? null;
 }
 
-const MARKS: Array<[string, string]> = [["bold", "加粗"], ["italic", "斜体"], ["strike", "删除线"], ["code", "行内代码"], ["link", "链接"]];
+const MARKS: Array<[string, string]> = [["bold", "加粗"], ["italic", "斜体"], ["strike", "删除线"], ["highlight", "高亮"], ["code", "行内代码"], ["link", "链接"]];
 
 /** 光标处（或选区内）生效的行内格式。空选区时含已设置、待输入的格式（storedMarks）。 */
 export function inlineMarks(editor: Editor): string[] {

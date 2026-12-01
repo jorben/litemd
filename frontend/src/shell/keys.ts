@@ -105,7 +105,7 @@ export const FIELD_COMMANDS: ReadonlySet<string> = new Set([
   "undo", "redo", "paste-plain",
   "paragraph", "heading-1", "heading-2", "heading-3", "heading-4", "heading-5", "heading-6",
   "bullet-list", "ordered-list", "task-list", "blockquote", "code-block", "table", "math-block", "hr",
-  "bold", "italic", "strike", "inline-code", "clear-format", "link",
+  "bold", "italic", "strike", "highlight", "inline-code", "clear-format", "link",
 ]);
 
 const NON_TEXT_INPUT = new Set(["button", "checkbox", "color", "file", "hidden", "image", "radio", "range", "reset", "submit"]);
