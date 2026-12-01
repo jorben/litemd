@@ -6,6 +6,9 @@ export const EN: Record<string, string> = {
   "交换左右": "Swap sides", "已保存": "Saved", "未保存": "Unsaved", "编辑中…": "Editing…", "只读": "Read-only", "冲突": "Conflict",
   "已删除": "Deleted", "已导出": "Exported", "{n} 字": "{n} words", "{n} 个字符 · 约 {m} 分钟读完": "{n} characters · about {m} min read",
   "切换到所见即所得": "Switch to WYSIWYG",
+  // 光标格式提示
+  "光标处的格式": "Format at cursor", "代码块": "Code", "表格": "Table", "引用": "Quote", "提示块": "Callout",
+  "折叠块": "Details", "任务列表": "Tasks", "有序列表": "Numbered", "无序列表": "Bullets",
   // 启动窗口
   "新建": "New", "打开…": "Open…", "也可以把 .md 文件拖到这里": "Or drop a .md file here",
   "LiteMd 还不是 Markdown 文件的默认应用": "LiteMd isn't your default Markdown app",
