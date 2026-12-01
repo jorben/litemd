@@ -1,11 +1,30 @@
-# 持续集成：PR 与 master 上，在三个平台跑 Go 测试、前端类型检查 / lint / 单元测试与保真回归，
+# 持续集成：PR 与 master 上跑 Go 测试、前端类型检查 / lint / 单元测试与保真回归，
 # 并构建未签名安装包（技术方案第 9 节）。不需要任何 secrets，fork 来的 PR 也能跑。
+#
+# 作业划分（只为省 runner，不牺牲覆盖面；所有作业并行，不互相等待）：
+#   frontend      Linux 上跑一次：空白检查、TS 客户端同步、typecheck、lint、vitest。
+#                 vitest 在 Node 里跑、与平台无关（.gitattributes 保证各平台都以 LF 检出），不必三平台重复。
+#   go (Linux)    go 检查与测试，再交叉构建 Linux 与 Windows 安装包——与 build.yml 发布时的做法一致（NSIS）。
+#   go (macOS)    go 测试（含 darwin 专属代码），再构建 macOS 安装包。macOS runner 最紧缺，整个 CI 只占一个。
+#   go (Windows)  只跑 go vet / go test，验证 Windows 上的路径与文件行为；不装 Node、不构建。
 name: CI
 
 on:
   push:
     branches: [master]
+    paths: &ci-paths
+      - "**"
+      # 纯文档 / 官网改动不跑 CI（官网由 pages.yml 部署）。
+      - "!website/**"
+      - "!docs/**"
+      # 由菜单表生成、被 internal/menu 的测试逐字比对，改它必须跑 CI。
+      - "docs/keybindings.md"
+      # 根目录的 README*.md、CHANGELOG.md（含 gen-changelog 自动提的 PR）、THIRD_PARTY.md
+      - "!*.md"
+      - "!LICENSE"
+      - "!.github/workflows/pages.yml"
   pull_request:
+    paths: *ci-paths
   workflow_dispatch:
 
 permissions:
@@ -16,16 +35,24 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test:
-    name: Test (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, windows-latest, ubuntu-latest]
+  frontend:
+    name: Frontend
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v7
+
+      # actions/checkout 检出的是浅克隆的 refs/pull/N/merge，本地没有 base 和 PR head，先取回再比较。
+      # testdata 是按字节保存的保真语料（行尾空格、CRLF 都是样例的一部分），不做检查。
+      - name: Check whitespace in pull request changes
+        if: github.event_name == 'pull_request'
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
+          git --no-pager diff --check "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)testdata'
+
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
@@ -37,29 +64,9 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-
-      # actions/checkout 检出的是浅克隆的 refs/pull/N/merge，本地没有 base 和 PR head，先取回再比较。
-      # testdata 是按字节保存的保真语料（行尾空格、CRLF 都是样例的一部分），不做检查。
-      - name: Check whitespace in pull request changes
-        if: github.event_name == 'pull_request' && runner.os == 'Linux'
-        env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
-        run: |
-          git fetch --no-tags --depth=1 origin "$BASE_SHA" "$HEAD_SHA"
-          git --no-pager diff --check "$BASE_SHA" "$HEAD_SHA" -- . ':(exclude)testdata'
-
       - name: Install frontend dependencies
         run: pnpm -C frontend install --frozen-lockfile
-      - name: Go vet
-        run: go vet ./...
-      - name: gofmt
-        if: runner.os != 'Windows'
-        run: test -z "$(gofmt -l main.go internal)"
-      - name: Go test
-        run: go test -race ./...
       - name: TypeScript client is up to date
-        if: runner.os == 'Linux'
         run: |
           go tool mygo generate
           git diff --exit-code frontend/src/mygo.ts
@@ -70,36 +77,80 @@ jobs:
       - name: Unit tests and fidelity regression
         run: pnpm -C frontend test
 
-  build:
-    name: Build (${{ matrix.name }})
-    needs: test
+  go:
+    name: Go (${{ matrix.name }})
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { name: macOS, os: macos-latest, platform: "darwin/arm64" }
-          - { name: Windows, os: windows-latest, platform: "windows/amd64" }
-          - { name: Linux, os: ubuntu-latest, platform: "linux/amd64" }
+          - name: Linux
+            os: ubuntu-latest
+            # windows/amd64 与发布时一样在 Linux 上交叉构建（需要 NSIS）
+            platform: "linux/amd64,windows/amd64"
+          - name: macOS
+            os: macos-latest
+            platform: "darwin/arm64"
+          - name: Windows
+            os: windows-latest
+            platform: "" # 只测试，不构建
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-go@v6
         with:
           go-version-file: go.mod
+
+      - name: Go vet
+        run: go vet ./...
+      - name: gofmt
+        if: runner.os == 'Linux'
+        run: test -z "$(gofmt -l main.go internal)"
+      - name: Go test
+        run: go test -race ./...
+
+      # 以下只在要构建安装包的平台上执行
       - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413
+        if: matrix.platform != ''
         with:
           package_json_file: frontend/package.json
       - uses: actions/setup-node@v7
+        if: matrix.platform != ''
         with:
           node-version-file: .nvmrc
           cache: pnpm
           cache-dependency-path: frontend/pnpm-lock.yaml
-      - run: pnpm -C frontend install --frozen-lockfile
+      - name: Install frontend dependencies
+        if: matrix.platform != ''
+        run: pnpm -C frontend install --frozen-lockfile
+      - name: Install NSIS, for the Windows installer
+        if: contains(matrix.platform, 'windows/')
+        run: sudo apt-get update && sudo apt-get install -y nsis
       - name: Build (unsigned)
+        if: matrix.platform != ''
         run: go tool mygo build -platform "${{ matrix.platform }}"
-      - uses: actions/upload-artifact@v7
+
+      - name: Upload the Linux build
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
         with:
-          name: litemd-${{ matrix.name }}
-          path: build/
+          name: litemd-Linux
+          path: build/linux-*/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the Windows build
+        if: runner.os == 'Linux'
+        uses: actions/upload-artifact@v7
+        with:
+          name: litemd-Windows
+          path: build/windows-*/
+          if-no-files-found: error
+          retention-days: 7
+      - name: Upload the macOS build
+        if: runner.os == 'macOS'
+        uses: actions/upload-artifact@v7
+        with:
+          name: litemd-macOS
+          path: build/darwin-*/
+          if-no-files-found: error
           retention-days: 7
