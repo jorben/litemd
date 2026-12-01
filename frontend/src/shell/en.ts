@@ -8,7 +8,9 @@ export const EN: Record<string, string> = {
   "切换到所见即所得": "Switch to WYSIWYG",
   // 光标格式提示
   "光标处的格式：{chain}": "Format at cursor: {chain}", "代码块": "Code", "表格": "Table", "引用": "Quote", "提示块": "Callout",
-  "折叠块": "Details", "任务列表": "Tasks", "有序列表": "Numbered", "无序列表": "Bullets",
+  "折叠块": "Details", "任务列表": "Tasks", "有序列表": "Numbered", "无序列表": "Bullets", "分隔线": "Divider", "图片": "Image",
+  // 图片编辑浮层
+  "编辑图片": "Edit image", "图片地址": "Image URL or path", "替代文字": "Alt text", "应用": "Apply", "删除": "Delete",
   // 启动窗口
   "新建": "New", "打开…": "Open…", "也可以把 .md 文件拖到这里": "Or drop a .md file here",
   "LiteMd 还不是 Markdown 文件的默认应用": "LiteMd isn't your default Markdown app",

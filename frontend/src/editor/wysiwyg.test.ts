@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from "vitest";
+import { NodeSelection } from "@tiptap/pm/state";
 import { WysiwygEditor } from "./wysiwyg";
 
 function make(text: string, editable = true, onUserEdit?: () => void) {
@@ -144,5 +145,42 @@ describe("WysiwygEditor", () => {
       ed.editor.chain().focus(at).insertContent("加").run();
       expect(ed.serialize()).toBe(want);
     }
+  });
+
+  it("分隔线、块级图片和行内图片均可被 NodeSelection 选中并删除，且图片 NodeView 不拦截鼠标点击", () => {
+    const ed = make("上文。\n\n---\n\n一段 ![内](a.png) 文字。\n\n![块](b.png)\n\n下文。\n");
+    const { view } = ed.editor;
+    // 检查块级/行内图片的 NodeView 没有定义拦截 mousedown/click 的 stopEvent
+    for (const sel of ["figure.block-image", "img.inline-image"]) {
+      const dom = view.dom.querySelector(sel)!;
+      expect(dom).toBeTruthy();
+      const desc = (dom as unknown as { pmViewDesc?: { spec?: { stopEvent?: (e: Event) => boolean } } }).pmViewDesc;
+      const stop = desc?.spec?.stopEvent;
+      if (stop) {
+        expect(stop(new MouseEvent("mousedown"))).toBe(false);
+        expect(stop(new MouseEvent("click"))).toBe(false);
+      }
+    }
+
+    const deleteFirst = (typeName: string) => {
+      const { state } = ed.editor.view;
+      let pos = -1;
+      state.doc.descendants((node, p) => {
+        if (pos < 0 && node.type.name === typeName) {
+          pos = p;
+          return false;
+        }
+        return pos < 0;
+      });
+      expect(pos).toBeGreaterThanOrEqual(0);
+      ed.editor.view.dispatch(state.tr.setSelection(NodeSelection.create(state.doc, pos)));
+      expect(ed.editor.state.selection).toBeInstanceOf(NodeSelection);
+      ed.editor.commands.deleteSelection();
+    };
+
+    deleteFirst("horizontalRule");
+    deleteFirst("image");
+    deleteFirst("block_image");
+    expect(ed.serialize()).toBe("上文。\n\n一段  文字。\n\n下文。\n");
   });
 });

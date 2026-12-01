@@ -94,7 +94,11 @@ export class ImageNodeView implements NodeView {
     });
   };
 
-  private handleClick = (_e: MouseEvent) => {
+  private handleClick = (e: MouseEvent) => {
+    // litemd: 预览 / 分屏预览不可编辑，双击不弹出图片编辑浮层
+    if (!this.editor.isEditable) return;
+    e.preventDefault();
+    e.stopPropagation();
     const pos = this.getPos();
     if (pos === undefined) return;
 
@@ -258,17 +262,8 @@ export class ImageNodeView implements NodeView {
     this.dom.removeEventListener("dblclick", this.handleClick);
   }
 
-  /**
-   * Prevent ProseMirror from handling mouse events on the image.
-   * This stops the selection from expanding when clicking on images.
-   */
-  stopEvent(event: Event): boolean {
-    // Stop mousedown/click to prevent text selection
-    if (event.type === "mousedown" || event.type === "click") {
-      return true;
-    }
-    return false;
-  }
+  // litemd: 不再拦截 mousedown/click（vmark 原有 stopEvent 返回 true）。拦截后 ProseMirror 收不到点击，
+  // 单击图片既不选中也不移动光标，图片无法删除、剪切或拖动；交给 ProseMirror 后单击即选中整张图片。
 
   /**
    * Called when this node is selected via NodeSelection.

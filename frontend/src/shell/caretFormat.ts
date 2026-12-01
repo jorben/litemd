@@ -3,11 +3,31 @@
 // 不影响选区、输入法和写回。
 import type { Editor } from "@tiptap/core";
 import type { ResolvedPos } from "@tiptap/pm/model";
+import { NodeSelection, type Selection } from "@tiptap/pm/state";
 import { t } from "./i18n";
 
 export interface BlockStep {
   label: string;
   depth: number;
+}
+
+/** 选中的原子节点（分隔线、块级/行内图片）对应的标签。 */
+function selectedNodeInfo(selection: Selection): { label: string; isBlock: boolean; pos: number } | null {
+  if (!(selection instanceof NodeSelection)) return null;
+  switch (selection.node.type.name) {
+    case "horizontalRule": return { label: t("分隔线"), isBlock: true, pos: selection.from };
+    case "block_image": return { label: t("图片"), isBlock: true, pos: selection.from };
+    case "image": return { label: t("图片"), isBlock: false, pos: selection.from };
+  }
+  return null;
+}
+
+/** 选区对应的完整块样式链（含选中的分隔线与图片）。 */
+export function selectionBlockChain(selection: Selection): string[] {
+  const blocks = blockChain(selection.$head).map((b) => b.label);
+  const node = selectedNodeInfo(selection);
+  if (node) blocks.push(node.label);
+  return blocks;
 }
 
 /** 单个节点的块标签；不是「主要块」（段落、列表容器、表格行与单元格等）返回 null。 */
@@ -71,12 +91,44 @@ export class CaretHint {
 
   /** showTag：是否显示左侧标签（需编辑器有焦点）；showChain：是否计算底栏样式链。 */
   update(showTag: boolean, showChain: boolean): FormatChain | null {
-    const $head = this.editor.state.selection.$head;
+    const sel = this.editor.state.selection;
+    const $head = sel.$head;
     const chain = blockChain($head);
-    const inner = $head.parent.isTextblock ? chain.at(-1) : undefined;
-    if (!showTag || !inner || !this.place(inner.label, $head, inner.depth)) this.hide();
+    const selNode = selectedNodeInfo(sel);
+    if (!showTag) this.hide();
+    else if (selNode?.isBlock) {
+      if (!this.placeAtNode(selNode.label, selNode.pos)) this.hide();
+    } else {
+      const inner = $head.parent.isTextblock ? chain.at(-1) : undefined;
+      if (!inner || !this.place(inner.label, $head, inner.depth)) this.hide();
+    }
     if (!showChain) return null;
-    return { blocks: chain.map((b) => b.label), marks: inlineMarks(this.editor) };
+    const blocks = chain.map((b) => b.label);
+    if (selNode) blocks.push(selNode.label);
+    return { blocks, marks: selNode?.isBlock ? [] : inlineMarks(this.editor) };
+  }
+
+  private placeAtNode(label: string, pos: number): boolean {
+    const view = this.editor.view;
+    const dom = view.nodeDOM(pos);
+    if (!(dom instanceof HTMLElement)) return false;
+    if (this.tag.textContent !== label) this.tag.textContent = label;
+    const sr = this.scroll.getBoundingClientRect();
+    const pm = view.dom.getBoundingClientRect();
+    const padLeft = parseFloat(getComputedStyle(view.dom).paddingLeft) || 0;
+    const rect = dom.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0) return false;
+    const right = Math.min(pm.left + padLeft, rect.left) - GAP;
+    const w = this.tag.offsetWidth;
+    if (right - w < sr.left + 4) return false;
+    const h = this.tag.offsetHeight;
+    // 分隔线居中对齐；较高的块级图片靠上方对齐，不漂在远处
+    const anchorY = rect.top + Math.min(rect.height / 2, 24);
+    const top = anchorY - h / 2 - sr.top + this.scroll.scrollTop;
+    const left = right - w - sr.left + this.scroll.scrollLeft;
+    this.tag.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px)`;
+    this.tag.classList.add("on");
+    return true;
   }
 
   private place(label: string, $head: ResolvedPos, depth: number): boolean {
