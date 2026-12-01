@@ -18,6 +18,7 @@ import { bindFindToVmark, findState, onFind, replaceAllInWysiwyg, replaceCurrent
 import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
 import { countWords, sourceHeadings } from "./text";
 import { buildExportHtml } from "./exportHtml";
+import { CaretHint } from "./caretFormat";
 import { applyLanguage, isEnglish, t } from "./i18n";
 import { errorText, isNeedSave } from "./errors";
 
@@ -98,6 +99,9 @@ export async function docPage(app: HTMLElement): Promise<void> {
   // 浮动格式栏状态：编辑器构造时的首个事务就会调度它，必须在编辑器之前声明
   let toolbar: HTMLElement | null = null;
   let toolbarRaf = 0;
+  // 光标格式轻提示：左侧块标签 + 底栏行内格式文字（随浮动格式栏同一帧刷新）
+  let caretHint: CaretHint | null = null;
+  let fmtText = "";
   let splitTimer = 0;
   let scrollLock = false;
   let statusTimer = 0;
@@ -241,6 +245,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
       findBuilt = false;
     }
     renderStatus();
+    scheduleToolbar();
     renderFind();
     renderOutline();
     reportMenuState();
@@ -323,6 +328,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     status.innerHTML = `<div class="lm-seg" role="radiogroup" aria-label="${t("查看模式")}">${seg}</div>
       ${mode === "split" ? `<button class="lm-icon" data-act="swap" title="${t("交换左右")}" aria-label="${t("交换左右")}">${svg(ICON.swap)}</button>` : ""}
       <span class="lm-gap"></span>
+      <span class="lm-sb lm-fmt" title="${t("光标处的格式")}">${fmtText}</span>
       <span class="lm-sb lm-save ${cls}" role="status"><span class="dot"></span>${label}</span>
       <span class="lm-sb" title="${t("{n} 个字符 · 约 {m} 分钟读完", { n: c.chars.toLocaleString(), m: c.minutes })}">${t("{n} 字", { n: c.words.toLocaleString() })}</span>
       ${enc}
@@ -779,7 +785,17 @@ export async function docPage(app: HTMLElement): Promise<void> {
     cancelAnimationFrame(toolbarRaf);
     toolbarRaf = requestAnimationFrame(renderToolbar);
   }
+  function renderCaretHint(): void {
+    if (!caretHint) return;
+    const v = rich.editor.view;
+    const s = caretHint.update(mode === "wysiwyg" && v.editable && v.hasFocus());
+    if (s === fmtText) return;
+    fmtText = s;
+    const el = status.querySelector(".lm-fmt");
+    if (el) el.textContent = s;
+  }
   function renderToolbar(): void {
+    renderCaretHint();
     const v = rich.editor.view;
     const sel = v.state.selection;
     const show = mode === "wysiwyg" && v.hasFocus() && !sel.empty && sel.$from.parent.inlineContent && sel.$from.parent.type.name !== "codeBlock";
@@ -822,6 +838,12 @@ export async function docPage(app: HTMLElement): Promise<void> {
   }
   richScroll.addEventListener("scroll", () => toolbar && renderToolbar(), { passive: true });
   rich.editor.on("blur", () => setTimeout(renderToolbar, 0));
+  rich.editor.on("focus", scheduleToolbar);
+  caretHint = new CaretHint(richScroll, rich.editor);
+  // 图片加载、字号、窗口与大纲开合都会挪动正文：重新定位块标签
+  const caretResize = new ResizeObserver(scheduleToolbar);
+  caretResize.observe(richScroll);
+  caretResize.observe(rich.editor.view.dom);
 
   // ---- 网络图片（F6.2）：关闭加载时，点击单张图片由 Go 下载后显示 ----
   richScroll.addEventListener("click", async (e) => {

@@ -34,6 +34,11 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
    改为随内容增高、短文仍撑满窗格，底部 120px 才真正生效（预览 / 所见即所得 / 分屏预览侧） */
 .lm-rich .tiptap-editor, .lm-rich .tiptap-editor > div { height: auto; flex: 1 0 auto; }
 .lm-rich .ProseMirror { outline: none; }
+/* 光标格式轻提示：正文左侧留白里的块标签，只随光标所在块出现，不接收鼠标 */
+.lm-rich .editor-content { position: relative; }
+.lm-caret-tag { position: absolute; top: 0; left: 0; padding: 1px 4px; border-radius: 4px; font: 500 10.5px/1.4 var(--font-mono, ui-monospace, monospace); letter-spacing: .02em; color: var(--text-tertiary); white-space: nowrap; pointer-events: none; user-select: none; opacity: 0; transition: opacity .15s ease; }
+.lm-caret-tag.on { opacity: .75; }
+@media (prefers-reduced-motion: reduce) { .lm-caret-tag { transition: none; } }
 .lm-source { overflow: hidden; }
 .lm-source .cm-editor { height: 100%; background: var(--bg-color); color: var(--text-color); }
 .lm-source .cm-scroller { font: var(--editor-font-size-mono, 14px)/1.7 var(--font-mono); padding: 20px 0 120px; }
@@ -96,6 +101,8 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-status .lm-seg + .lm-icon { margin-left: -8px; }
 .lm-status .lm-seg button[aria-checked="true"] { background: var(--hover-bg, rgba(0,0,0,.06)); color: var(--text-color); font-weight: inherit; box-shadow: none; }
 .lm-gap { flex: 1; }
+.lm-status .lm-fmt { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.lm-status .lm-fmt:empty { display: none; }
 .lm-sb { display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; }
 .lm-save .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-tertiary); }
 .lm-save.dirty .dot { background: #f59e0b; } .lm-save.saved .dot { background: #34a853; } .lm-save.danger .dot { background: #d93025; }

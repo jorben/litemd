@@ -1,0 +1,60 @@
+// @vitest-environment jsdom
+import { afterEach, describe, expect, it } from "vitest";
+import { TextSelection } from "@tiptap/pm/state";
+import { WysiwygEditor } from "../editor/wysiwyg";
+import { blockLabel, inlineMarks } from "./caretFormat";
+
+const editors: WysiwygEditor[] = [];
+afterEach(() => {
+  for (const ed of editors.splice(0)) ed.editor.destroy();
+  document.body.innerHTML = "";
+});
+
+/** 载入文档，把光标放到第一处 needle 的开头，返回光标处的块标签与行内格式。 */
+function at(text: string, needle: string) {
+  const el = document.createElement("div");
+  document.body.appendChild(el);
+  const ed = new WysiwygEditor({ element: el, text, editable: true });
+  editors.push(ed);
+  const { state } = ed.editor.view;
+  let pos = -1;
+  state.doc.descendants((node, p) => {
+    if (pos >= 0 || !node.isText) return pos < 0;
+    const i = node.text!.indexOf(needle);
+    if (i >= 0) pos = p + i + 1; // 放进文字内部，行内格式按两侧都生效判断
+    return false;
+  });
+  expect(pos).toBeGreaterThan(0);
+  ed.editor.view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, pos)));
+  return { block: blockLabel(ed.editor.state.selection.$head)?.label ?? null, marks: inlineMarks(ed.editor) };
+}
+
+describe("光标格式轻提示", () => {
+  it("标题显示级别，普通段落不显示", () => {
+    expect(at("# 一级\n\n正文", "一级").block).toBe("H1");
+    expect(at("### 三级标题", "三级").block).toBe("H3");
+    expect(at("###### 六级", "六级").block).toBe("H6");
+    expect(at("# 标题\n\n正文段落", "正文").block).toBeNull();
+  });
+
+  it("主要块类型取最内层", () => {
+    expect(at("> 引用里的话", "引用").block).toBe("引用");
+    expect(at("- 无序项", "无序").block).toBe("无序列表");
+    expect(at("1. 有序项", "有序").block).toBe("有序列表");
+    expect(at("- [ ] 待办项", "待办").block).toBe("任务列表");
+    expect(at("> - 引用中的列表", "列表").block).toBe("无序列表");
+    expect(at("- > 列表中的引用", "引用").block).toBe("引用");
+    expect(at("> ## 引用中的标题", "标题").block).toBe("H2");
+    expect(at("```js\nconst abc = 1;\n```", "abc").block).toBe("代码块");
+    expect(at("| 表头 | B |\n| --- | --- |\n| 单元 | 2 |", "单元").block).toBe("表格");
+  });
+
+  it("行内格式按固定顺序列出", () => {
+    expect(at("普通**加粗文字**普通", "粗文").marks).toEqual(["加粗"]);
+    expect(at("一段 ***粗斜体字*** 结束", "斜体").marks).toEqual(["加粗", "斜体"]);
+    expect(at("见 [链接文字](https://example.com) 结束", "接文").marks).toEqual(["链接"]);
+    expect(at("用 `inline` 代码", "nli").marks).toEqual(["行内代码"]);
+    expect(at("~~删掉的字~~", "掉的").marks).toEqual(["删除线"]);
+    expect(at("纯文本", "文本").marks).toEqual([]);
+  });
+});
