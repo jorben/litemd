@@ -45,6 +45,7 @@ import { listBackspaceExtension } from "@/plugins/listBackspace/tiptap";
 import { listClickFixExtension } from "@/plugins/listClickFix/tiptap";
 import { safeBlockSplitExtension } from "@/plugins/safeBlockSplit/tiptap";
 import { newlineBehaviorExtension } from "./newlineBehavior";
+import { blockBackspaceExtension } from "./blockBackspace";
 import { blockEscapeExtension } from "@/plugins/blockEscape";
 import { tabIndentExtension } from "@/plugins/tabIndent/tiptap";
 import { autoPairExtension } from "@/plugins/autoPair/tiptap";
@@ -151,6 +152,7 @@ export function buildExtensions(): Extensions {
     listContinuationExtension,
     safeBlockSplitExtension,
     newlineBehaviorExtension,
+    blockBackspaceExtension,
     listBackspaceExtension,
     listClickFixExtension,
     tabIndentExtension.configure({ getTabSize: () => getSettings().tabWidth }),
