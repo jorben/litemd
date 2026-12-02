@@ -88,6 +88,11 @@ class TiptapTableUIPluginView {
     this.view = view;
     this.contextMenu.updateView(view);
     this.grips.update(view);
+    // litemd: preview gets no resize handles; this also clears any left from WYSIWYG
+    if (!view.editable) {
+      this.columnResize.scheduleUpdate(null);
+      return;
+    }
     if (!isInTable(view)) return;
 
     const table = getActiveTableElement(view);
