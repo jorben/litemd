@@ -277,6 +277,20 @@ img[src^="http"]:not([data-lm-loaded]) { cursor: pointer; min-width: 48px; min-h
 .lm-doc .ProseMirror:not([contenteditable="true"]) :is(.block-image.ProseMirror-selectednode img, img.inline-image.ProseMirror-selectednode) {
   border-color: transparent;
 }
+/* 整块选中（NodeSelection，例如单击公式块、Mermaid 预览）时不画原生选中底色。
+   ProseMirror 为这种选中设的 DOM 选区会跨过一大片不连续的位置（隐藏的源码块 + 预览控件），
+   浏览器按它把中间的块、内边距、块间空白统统涂成选中色，看起来像从文档顶部一路选中到这里。
+   这种时候没有文字要高亮，所以根元素自身和所有后代都关掉（后代那条不能省：星号不匹配根元素自己）。 */
+/* 注意：不要把 ::selection 与 ::-moz-selection 写进同一个选择器列表——WebKit/Chromium 不认识后者，
+   会把整条规则丢掉（曾因此整组失效）。 */
+.lm-doc .ProseMirror.lm-node-selection::selection { background-color: transparent; }
+.lm-doc .ProseMirror.lm-node-selection *::selection { background-color: transparent; }
+
+/* 兜底：ProseMirror 判定选区不可见时加的类（prosemirror-view 的基样式 LiteMd 没有引入，这里补上） */
+.lm-doc .ProseMirror-hideselection::selection { background-color: transparent; }
+.lm-doc .ProseMirror-hideselection *::selection { background-color: transparent; }
+.lm-doc .ProseMirror-hideselection { caret-color: transparent; }
+
 /* 单击公式块、图表块选中整块（previewBlockSelect）：只在可编辑时显示 vmark 的选中框，切回预览不残留 */
 .lm-doc .ProseMirror:not([contenteditable="true"]) .code-block-preview-only.ProseMirror-selectednode + .code-block-preview { outline: none; }
 .lm-doc .ProseMirror[contenteditable="true"] .code-block-preview-only + .code-block-preview { cursor: pointer; }

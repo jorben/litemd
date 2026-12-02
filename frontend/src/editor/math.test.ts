@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 import { NodeSelection } from "@tiptap/pm/state";
 import { WysiwygEditor } from "./wysiwyg";
@@ -106,4 +108,35 @@ describe("公式块", () => {
     down(preview(ed), 2);
     expect(ed.editor.state.selection.eq(sel0)).toBe(true);
   });
+});
+
+describe("整块选中时不画原生选中底色", () => {
+  const src = "前文\n\n$$\nx^2\n$$\n\n后文\n";
+  const preview = (ed: WysiwygEditor) => ed.editor.view.dom.querySelector(".code-block-preview-only + .code-block-preview")!;
+
+  it("选中公式块时根节点带 lm-node-selection，取消选中后去掉", () => {
+    const ed = make(src);
+    expect(ed.editor.view.dom.classList.contains("lm-node-selection")).toBe(false);
+    down(preview(ed));
+    // ProseMirror 给这种整块选中设的 DOM 选区会跨很大一片，浏览器据此把中间的块也涂上底色
+    expect(ed.editor.state.selection).toBeInstanceOf(NodeSelection);
+    expect(ed.editor.view.dom.classList.contains("lm-node-selection")).toBe(true);
+    ed.editor.commands.setTextSelection(2);
+    expect(ed.editor.view.dom.classList.contains("lm-node-selection")).toBe(false);
+  });
+
+  it("普通文字选区不带这个类", () => {
+    const ed = make("一段文字\n");
+    ed.editor.commands.setTextSelection({ from: 1, to: 3 });
+    expect(ed.editor.view.dom.classList.contains("lm-node-selection")).toBe(false);
+  });
+});
+
+it("shell.css 的 ::selection 规则不与 ::-moz-selection 写在同一个选择器列表里（WebKit 会丢掉整条规则）", () => {
+  const css = readFileSync(resolve(__dirname, "../shell/shell.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of css.matchAll(/([^{}]+)\{/g)) {
+    const sel = m[1]!;
+    if (sel.includes(",") && sel.includes("::-moz-selection")) throw new Error("混写的选择器列表: " + sel.trim());
+  }
+  expect(css).toMatch(/\.lm-node-selection::selection\s*\{/);
 });
