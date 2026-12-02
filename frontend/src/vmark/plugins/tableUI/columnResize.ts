@@ -68,6 +68,15 @@ export class ColumnResizeManager {
     this.pendingTable = table;
     if (this.updateTimeout) {
       clearTimeout(this.updateTimeout);
+      this.updateTimeout = null;
+    }
+    // litemd: preview (non-editable) gets no resize handles. ProseMirror skips DOM mutations
+    // while not editable, so a handle appended to a <th> would stay there for good: the cell's
+    // paragraph stops being :last-child and gains its bottom margin, making the header row taller.
+    if (!this.view.editable) {
+      this.pendingTable = null;
+      this.removeHandles();
+      return;
     }
     if (!table) return;
     this.updateTimeout = setTimeout(() => {
@@ -80,6 +89,8 @@ export class ColumnResizeManager {
           this.scheduleUpdate(targetTable);
           return;
         }
+        // litemd: the view may have turned non-editable (WYSIWYG → preview) while waiting
+        if (!this.view.editable) return;
         this.addHandlesToTable(targetTable);
       }
     }, DEBOUNCE_MS);
@@ -230,6 +241,11 @@ export class ColumnResizeManager {
     });
   }
 
+  /** Remove every resize handle from the editor DOM. */
+  private removeHandles() {
+    this.view.dom.querySelectorAll(`.${HANDLE_CLASS}`).forEach((h) => h.remove());
+  }
+
   /**
    * Clean up.
    */
@@ -243,9 +259,7 @@ export class ColumnResizeManager {
     // Stop observing
     this.observer?.disconnect();
 
-    // Remove all handles
-    const handles = this.view.dom.querySelectorAll(`.${HANDLE_CLASS}`);
-    handles.forEach((h) => h.remove());
+    this.removeHandles();
 
     // Clean up any ongoing resize
     if (this.resizeState.dragging) {
