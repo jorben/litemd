@@ -4,6 +4,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.4] - 2026-12-02
+### :sparkles: New Features
+- [`e768a64`](https://github.com/jorben/litemd/commit/e768a64dd518fe032402071cdad2fcad4ff6cc4c) - **shell**: ✨ Show the full format chain in the status bar *(commit by [@jorben](https://github.com/jorben))*
+- [`4cacd8a`](https://github.com/jorben/litemd/commit/4cacd8a27e364d78a78ac5f32c8f39d4e1f3f63b) - **editor**: ✨ Support ==highlight== in preview and WYSIWYG *(commit by [@jorben](https://github.com/jorben))*
+- [`b50d6b6`](https://github.com/jorben/litemd/commit/b50d6b67e53eff1344aca707d48b096bcb334f3d) - **editor**: ✨ Add row and column grips to tables *(commit by [@jorben](https://github.com/jorben))*
+- [`9aef63c`](https://github.com/jorben/litemd/commit/9aef63c8f9c0cdaf023c811e35b74795cebacf68) - **editor**: ✨ Make tables full width by default *(commit by [@jorben](https://github.com/jorben))*
+- [`1f5bb36`](https://github.com/jorben/litemd/commit/1f5bb361ff06dac624403b4ea9f8bb2bc8b92bb7) - **editor**: ✨ Support fenced container alert blocks *(commit by [@jorben](https://github.com/jorben))*
+- [`3ac6bb9`](https://github.com/jorben/litemd/commit/3ac6bb924068e11a473d5827409dfcea432f227a) - **editor**: ✨ Allow switching alert block types in WYSIWYG *(commit by [@jorben](https://github.com/jorben))*
+
+### :bug: Bug Fixes
+- [`838fdd9`](https://github.com/jorben/litemd/commit/838fdd97c0656e59781753076b26c2054a254a03) - **editor**: 🐛 Make images and horizontal rules selectable and editable *(commit by [@jorben](https://github.com/jorben))*
+- [`2969096`](https://github.com/jorben/litemd/commit/2969096b9ca04cbf604bcaae481cff47987f7d65) - **editor**: 🐛 Load the menu surface styles for context menus *(commit by [@jorben](https://github.com/jorben))*
+- [`8980944`](https://github.com/jorben/litemd/commit/89809448f231ce0a9706c683f994c9be13a6649c) - **editor**: 🐛 Keep table headers from growing on click in preview *(commit by [@jorben](https://github.com/jorben))*
+- [`32ac443`](https://github.com/jorben/litemd/commit/32ac4434543b9377975a2f1b037e091d198de737) - **editor**: 🐛 Select math blocks and edit inline math in WYSIWYG *(commit by [@jorben](https://github.com/jorben))*
+- [`cdda74d`](https://github.com/jorben/litemd/commit/cdda74d3b18e9fe37ecd6fcc26b3fa4bcf6df98f) - **editor**: 🐛 Stop painting the page when selecting math blocks *(commit by [@jorben](https://github.com/jorben))*
+
+### :wrench: Chores
+- [`92c562a`](https://github.com/jorben/litemd/commit/92c562a24589942eacbf60aac48c8a16ae383588) - **testdata**: 🔧 Add the merged EOL corpus fixture *(commit by [@jorben](https://github.com/jorben))*
+
+
 ## [0.1.3] - 2026-12-01
 ### :sparkles: New Features
 - [`35a8ca9`](https://github.com/jorben/litemd/commit/35a8ca9762977800e53a0b1d8635e0e09ba7329e) - **start**: ✨ Offer to make LiteMd the default Markdown app
@@ -103,3 +123,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [v0.1.1]: https://github.com/jorben/litemd/compare/v0.1.0...v0.1.1
 [0.1.2]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.2
 [0.1.3]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.3
+[0.1.4]: https://github.com/jorben/litemd/compare/0.1.3...0.1.4
