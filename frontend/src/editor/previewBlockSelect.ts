@@ -22,6 +22,16 @@ export function previewBlockAt(view: EditorView, target: EventTarget | null): nu
   return end - node.nodeSize;
 }
 
+/** 选中整块时给编辑器根节点加的类：原生选区的底色由 shell.css 关掉。 */
+export const NODE_SELECTION_CLASS = "lm-node-selection";
+
+/**
+ * 选中原子块时，ProseMirror 要给它设置一段 DOM 选区。块是整块（不可编辑的子节点、或被藏起来的源码），
+ * 这段选区往往跨过一大片不连续的位置，浏览器会按它把中间那些块、内边距、块间空白统统涂成原生选中色，
+ * 看起来像「从文档开头一路选中到这里」。ProseMirror 自带的 .ProseMirror-hideselection 只在它自己判定
+ * 选区不可见时才加，实测在整块选中时不一定出现（真实应用里就没有），所以这里自己标一个类，
+ * 只要选区是节点选中就不画原生底色——这种时候本来也没有文字要高亮。
+ */
 export const previewBlockSelectExtension = Extension.create({
   name: "previewBlockSelect",
   addProseMirrorPlugins() {
@@ -37,8 +47,20 @@ export const previewBlockSelectExtension = Extension.create({
             if (!view.state.selection.eq(sel)) view.dispatch(view.state.tr.setSelection(sel));
             view.focus();
           };
+          /** 选区是不是节点选中（整块选中）；是就标记根节点。 */
+          const syncClass = () => {
+            const on = view.state.selection instanceof NodeSelection;
+            if (view.dom.classList.contains(NODE_SELECTION_CLASS) !== on) view.dom.classList.toggle(NODE_SELECTION_CLASS, on);
+          };
+          syncClass();
           view.dom.addEventListener("mousedown", onDown, true);
-          return { destroy: () => view.dom.removeEventListener("mousedown", onDown, true) };
+          return {
+            update: syncClass,
+            destroy: () => {
+              view.dom.removeEventListener("mousedown", onDown, true);
+              view.dom.classList.remove(NODE_SELECTION_CLASS);
+            },
+          };
         },
       }),
     ];
