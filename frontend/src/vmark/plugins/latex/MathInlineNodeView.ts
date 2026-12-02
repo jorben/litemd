@@ -74,8 +74,13 @@ export class MathInlineNodeView implements NodeView {
     this.dom.addEventListener("click", this.handleClick);
   }
 
+  /** litemd: 预览与所见即所得共用一个编辑器实例，只有可编辑时才进入公式编辑。 */
+  private wantsEditing(): boolean {
+    return this.dom.classList.contains("editing") && !!this.editorView?.editable;
+  }
+
   private handleClassChange = () => {
-    const hasEditing = this.dom.classList.contains("editing");
+    const hasEditing = this.wantsEditing();
     if (hasEditing && !this.isEditing) {
       this.enterEditMode();
     } else if (!hasEditing && this.isEditing) {
@@ -108,7 +113,7 @@ export class MathInlineNodeView implements NodeView {
   private handleClick = (e: MouseEvent) => {
     e.preventDefault();
     e.stopPropagation();
-    if (!this.isEditing) {
+    if (!this.isEditing && this.editorView?.editable) {
       // Trigger selection of the node to add .editing class
       if (this.getPos && this.editorView) {
         const pos = this.getPos();
@@ -125,7 +130,7 @@ export class MathInlineNodeView implements NodeView {
   };
 
   private enterEditMode() {
-    if (this.isEditing) return;
+    if (this.isEditing || !this.editorView?.editable) return;
     // Prevent re-entry when we just exited (cursor still at node boundary)
     if (this.exitingLeft || this.exitingRight) return;
 
@@ -484,7 +489,7 @@ export class MathInlineNodeView implements NodeView {
 
     // Check editing state synchronously (MutationObserver is async)
     // This ensures we catch the .editing class immediately after decoration
-    const hasEditing = this.dom.classList.contains("editing");
+    const hasEditing = this.wantsEditing();
     if (hasEditing && !this.isEditing) {
       this.enterEditMode();
     } else if (!hasEditing && this.isEditing) {

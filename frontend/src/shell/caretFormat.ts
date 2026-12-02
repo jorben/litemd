@@ -18,6 +18,10 @@ function selectedNodeInfo(selection: Selection): { label: string; isBlock: boole
     case "horizontalRule": return { label: t("分隔线"), isBlock: true, pos: selection.from };
     case "block_image": return { label: t("图片"), isBlock: true, pos: selection.from };
     case "image": return { label: t("图片"), isBlock: false, pos: selection.from };
+    case "codeBlock": {
+      const lang = String(selection.node.attrs.language ?? "").toLowerCase();
+      return { label: lang === "$$math$$" || lang === "latex" ? t("公式块") : t("代码块"), isBlock: true, pos: selection.from };
+    }
   }
   return null;
 }
@@ -110,7 +114,11 @@ export class CaretHint {
 
   private placeAtNode(label: string, pos: number): boolean {
     const view = this.editor.view;
-    const dom = view.nodeDOM(pos);
+    let dom = view.nodeDOM(pos);
+    // 只显示预览的代码块（公式、Mermaid）源码被隐藏，标签对齐到它后面的预览
+    if (dom instanceof HTMLElement && dom.classList.contains("code-block-preview-only") && dom.nextElementSibling instanceof HTMLElement) {
+      dom = dom.nextElementSibling;
+    }
     if (!(dom instanceof HTMLElement)) return false;
     if (this.tag.textContent !== label) this.tag.textContent = label;
     const sr = this.scroll.getBoundingClientRect();

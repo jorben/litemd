@@ -14,7 +14,9 @@ import { Extension } from "@tiptap/core";
 import { Plugin, PluginKey, type EditorState } from "@tiptap/pm/state";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
 
-const EDITABLE_NODE_TYPES = ["math_inline", "image", "footnote_reference"];
+// litemd: 只给行内公式加 .editing（MathInlineNodeView 据此进入编辑）。图片、脚注引用在 LiteMd 里
+// 有自己的交互（单击选中、双击浮层 / 脚注浮层），不需要这个类。
+const EDITABLE_NODE_TYPES = ["math_inline"];
 
 export const inlineNodeEditingKey = new PluginKey<InlineNodeEditingState>("inlineNodeEditing");
 
