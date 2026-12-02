@@ -6,6 +6,7 @@
 import { onDocumentReload, onDocumentState, onFileDrop, type DocumentState } from "mygo-runtime";
 import { Export, FileState, Session, Settings, Assets, Update, events, type ReadyInfo, type Status as UpdateStatus } from "../mygo";
 import { WysiwygEditor } from "../editor/wysiwyg";
+import { flushInlineMathEditing } from "../editor/extensions";
 import { SourceEditor } from "../editor/source";
 import { PageSync } from "../sync/pageSync";
 import { host, onHostCommand, realHost, toBase64 } from "../host";
@@ -214,7 +215,10 @@ export async function docPage(app: HTMLElement): Promise<void> {
     if (!allowed(next) || (next === mode && !initial)) return;
     imagePopup?.close();
     const ratio = initial ? fsState.scroll || 0 : scrollRatio();
-    if (!initial) await sync.push(); // 离开前推送未同步的编辑（5.2）
+    if (!initial) {
+      flushInlineMathEditing(); // 行内公式输入框里还没提交的改动先写进文档
+      await sync.push(); // 离开前推送未同步的编辑（5.2）
+    }
     const prev = mode;
     if (!initial && (prev === "source" || prev === "split") && source) {
       const t1 = source.text;

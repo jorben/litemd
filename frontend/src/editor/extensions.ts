@@ -26,6 +26,7 @@ import { taskListItemExtension } from "@/plugins/taskToggle/tiptap";
 import { mathInlineExtension } from "@/plugins/latex/tiptapInlineMath";
 import { createInlineMathEditingRegistry } from "@/plugins/latex/inlineMathEditingRegistry";
 import { mathPopupExtension } from "@/plugins/mathPopup";
+import { inlineNodeEditingExtension } from "@/plugins/inlineNodeEditing/tiptap";
 import { codePreviewExtension } from "@/plugins/codePreview/tiptap";
 import { blockMathKeymapExtension } from "@/plugins/codePreview/blockMathKeymap";
 import { alertBlockExtension } from "@/plugins/alertBlock/tiptap";
@@ -47,6 +48,7 @@ import { safeBlockSplitExtension } from "@/plugins/safeBlockSplit/tiptap";
 import { newlineBehaviorExtension } from "./newlineBehavior";
 import { Highlight } from "./highlight";
 import { blockBackspaceExtension } from "./blockBackspace";
+import { previewBlockSelectExtension } from "./previewBlockSelect";
 import { blockEscapeExtension } from "@/plugins/blockEscape";
 import { tabIndentExtension } from "@/plugins/tabIndent/tiptap";
 import { autoPairExtension } from "@/plugins/autoPair/tiptap";
@@ -79,6 +81,11 @@ export function currentPasteSettings(): PasteSettings {
 }
 
 const inlineMathEditing = createInlineMathEditingRegistry();
+
+/** 提交正在编辑的行内公式输入框（切换模式前调用，否则推送和源码模式拿不到输入框里的改动）。 */
+export function flushInlineMathEditing(): void {
+  inlineMathEditing.flush();
+}
 
 /** 预览与所见即所得共用的扩展清单（技术方案 8.2 节：同一个 Tiptap 实例，只切 editable）。 */
 export function buildExtensions(): Extensions {
@@ -118,6 +125,8 @@ export function buildExtensions(): Extensions {
     HorizontalRuleWithSourceLine,
     taskListItemExtension,
     mathInlineExtension.configure({ editingRegistry: inlineMathEditing }),
+    // 光标落到行内公式旁时加 .editing，公式 NodeView 据此显示源码输入框（单击行内公式即进入编辑）
+    inlineNodeEditingExtension,
     mathPopupExtension.configure({ store: useMathPopupStore }),
     alertBlockExtension,
     detailsSummaryExtension,
@@ -151,6 +160,7 @@ export function buildExtensions(): Extensions {
     blankLinesGuardExtension,
     codePreviewExtension,
     blockMathKeymapExtension,
+    previewBlockSelectExtension,
     listContinuationExtension,
     safeBlockSplitExtension,
     newlineBehaviorExtension,

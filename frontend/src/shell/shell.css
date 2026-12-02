@@ -277,6 +277,9 @@ img[src^="http"]:not([data-lm-loaded]) { cursor: pointer; min-width: 48px; min-h
 .lm-doc .ProseMirror:not([contenteditable="true"]) :is(.block-image.ProseMirror-selectednode img, img.inline-image.ProseMirror-selectednode) {
   border-color: transparent;
 }
+/* 单击公式块、图表块选中整块（previewBlockSelect）：只在可编辑时显示 vmark 的选中框，切回预览不残留 */
+.lm-doc .ProseMirror:not([contenteditable="true"]) .code-block-preview-only.ProseMirror-selectednode + .code-block-preview { outline: none; }
+.lm-doc .ProseMirror[contenteditable="true"] .code-block-preview-only + .code-block-preview { cursor: pointer; }
 .lm-doc .ProseMirror[contenteditable="true"] hr.ProseMirror-selectednode {
   background-color: var(--primary-color); box-shadow: 0 0 0 4px var(--selection-color); border-radius: 1px;
 }

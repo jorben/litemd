@@ -41,6 +41,8 @@ export interface InlineMathEditingRegistry {
   stopEditing: (pos: number) => void;
   isEditingAt: (pos: number) => boolean;
   clear: (pos: number) => void;
+  /** litemd: 提交并关闭正在编辑的行内公式（切换模式、推送前调用）。 */
+  flush: () => void;
 }
 
 /**
@@ -69,5 +71,8 @@ export function createInlineMathEditingRegistry(): InlineMathEditingRegistry {
     stopEditing: clearAt,
     isEditingAt: (pos) => editingNodePos === pos,
     clear: clearAt,
+    flush() {
+      activeCallbacks?.forceExit();
+    },
   };
 }

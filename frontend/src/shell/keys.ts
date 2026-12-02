@@ -112,9 +112,11 @@ const NON_TEXT_INPUT = new Set(["button", "checkbox", "color", "file", "hidden",
 
 /** el 是不是编辑器（editors）之外的文本输入处：文本类 input、textarea、编辑器外的 contenteditable。 */
 export function isTextField(el: EventTarget | null, editors: ReadonlyArray<Element | null | undefined>): boolean {
-  if (!(el instanceof Element) || editors.some((r) => r?.contains(el))) return false;
+  if (!(el instanceof Element)) return false;
+  // 文本输入框即使在编辑器里（行内公式的源码输入框）也算：撤销、加粗等交给输入框自己
   if (el instanceof HTMLInputElement) return !NON_TEXT_INPUT.has(el.type);
   if (el instanceof HTMLTextAreaElement) return true;
+  if (editors.some((r) => r?.contains(el))) return false;
   return el.closest('[contenteditable]:not([contenteditable="false"])') !== null;
 }
 
