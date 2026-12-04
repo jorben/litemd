@@ -78,11 +78,17 @@ html, body, .editor-content, .cm-scroller, .lm-outline nav, .lm-settings .body {
 .lm-outline header { display: flex; align-items: center; height: 36px; padding: 0 8px 0 16px; font-weight: 600; font-size: 12px; color: var(--text-secondary); }
 .lm-outline header .lm-icon { margin-left: auto; }
 .lm-outline nav { flex: 1; overflow: auto; padding: 0 8px 16px; }
-.lm-outline a { display: block; padding: 4px 8px; border-radius: 5px; color: var(--text-secondary); text-decoration: none; font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.lm-outline a { display: flex; align-items: center; padding: 4px 8px 4px calc(2px + var(--d, 0) * 12px); border-radius: 5px; color: var(--text-secondary); text-decoration: none; font-size: 12.5px; white-space: nowrap; }
+.lm-outline a[hidden] { display: none; }
+.lm-outline a .tx { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* 折叠三角：叶子标题也留同宽的位置，保证同级文字对齐 */
+.lm-outline a .tw { flex: none; width: 16px; height: 16px; margin-right: 2px; display: inline-flex; align-items: center; justify-content: center; border-radius: 4px; color: var(--text-tertiary); }
+.lm-outline a .tw[data-tg]:hover { background: var(--hover-bg, rgba(0,0,0,.06)); color: var(--text-color); }
+.lm-outline a .tw .lm-i { width: 12px; height: 12px; transition: transform .12s; }
+.lm-outline a[aria-expanded="false"] .tw .lm-i { transform: rotate(-90deg); }
 .lm-outline a:hover { background: var(--hover-bg); color: var(--text-color); }
 .lm-outline a.cur { color: var(--accent-primary); font-weight: 600; background: var(--accent-bg); }
 .lm-outline a[data-l="1"] { font-weight: 600; color: var(--text-color); }
-.lm-outline a[data-l="3"] { padding-left: 22px; } .lm-outline a[data-l="4"] { padding-left: 34px; } .lm-outline a[data-l="5"], .lm-outline a[data-l="6"] { padding-left: 46px; }
 .lm-empty { padding: 12px 8px; color: var(--text-tertiary); font-size: 12px; }
 
 /* 状态栏 */
