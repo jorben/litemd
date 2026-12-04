@@ -15,6 +15,8 @@ export interface SourceOptions {
   tabSize: number;
   onUserEdit?: () => void;
   onChange?: () => void;
+  /** 只移动光标/选区（无文档变更）时调用 */
+  onSelection?: () => void;
 }
 
 export interface Match {
@@ -95,7 +97,10 @@ export class SourceEditor {
           // spellcheck 由外壳按设置写到 contentDOM（F5.11）
           EditorView.contentAttributes.of({ "aria-label": "Markdown 源码" }),
           EditorView.updateListener.of((u) => {
-            if (!u.docChanged) return;
+            if (!u.docChanged) {
+              if (u.selectionSet) o.onSelection?.();
+              return;
+            }
             if (!this.loading && u.transactions.some((tr) => tr.annotation(Transaction.userEvent) !== undefined)) o.onUserEdit?.();
             o.onChange?.();
           }),
@@ -162,6 +167,20 @@ export class SourceEditor {
     }
     this.view.dispatch({ effects: setMatches.of({ matches: this.matches, current: cur }) });
     return { count: this.matches.length, index: cur };
+  }
+
+  /**
+   * 滚动到第 line 行（0 起）顶部，留 margin 像素；select 时光标放到行末。
+   * 用 CodeMirror 自己的 scrollIntoView：它在测量循环里按真实行高定位。外部按估算行高算目标再平滑滚动，
+   * 长文档里滚动途中测量会改变行高、CodeMirror 调整 scrollTop 打断动画，停在离目标很远处。
+   */
+  revealLine(line: number, select: boolean, margin = 16): void {
+    const doc = this.view.state.doc;
+    const l = doc.line(Math.min(Math.max(1, line + 1), doc.lines));
+    this.view.dispatch({
+      selection: select ? { anchor: l.to } : undefined,
+      effects: EditorView.scrollIntoView(l.from, { y: "start", yMargin: margin }),
+    });
   }
 
   /** 选中并滚动到第 i 处匹配。 */
