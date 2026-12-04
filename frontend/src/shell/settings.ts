@@ -152,7 +152,7 @@ export async function settingsPage(app: HTMLElement): Promise<void> {
       case "edit":
         return (
           group(
-            row("imageRule", "粘贴的图片存到", sel("imageRule", [["assets", "./assets/"], ["named", "./<文件名>.assets/"], ["same", "与文件同一目录"], ["custom", "自定义相对路径"]]),
+            row("imageRule", "粘贴的图片和文件存到", sel("imageRule", [["assets", "./assets/"], ["named", "./<文件名>.assets/"], ["same", "与文件同一目录"], ["custom", "自定义相对路径"]]),
               t("文件名为 image-年月日-时分秒.png，重名时自动加序号。")) +
             (view.imageRule === "custom" ? customDirRow() : ""),
           ) +
