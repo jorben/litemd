@@ -48,6 +48,9 @@ export const EN: Record<string, string> = {
   "进入编辑": "Start Editing", "{n} 个文件没有插入": "Some files weren't inserted ({n})",
   "{names}：不是图片、无法读取，或超过 50 MB。": "{names}: not an image, unreadable, or larger than 50 MB.",
   "拖入的文件没有插入": "The dropped files weren't inserted",
+  "粘贴的文件没有插入": "The pasted files weren't inserted", "文件没有保存": "The file wasn't saved",
+  "{names}：无法读取、是文件夹、超过 50 MB，或图片格式不支持。": "{names}: unreadable, a folder, larger than 50 MB, or an unsupported image format.",
+  "粘贴内容里的图片没有复制": "Images in the pasted content weren't copied",
   // Go 侧错误（errors.ts）
   "不是图片文件": "Not an image file", "图片太大": "The image is too large", "拖入已过期，请重新拖入": "The drop expired. Drop the files again.",
   "只能加载 http(s) 地址的图片": "Only http(s) images can be loaded",
@@ -79,7 +82,7 @@ export const EN: Record<string, string> = {
   "目前没有打开 .md 文件的默认应用。": "No app is set to open .md files yet.",
   "没有设置成功，请重试，或在访达的「显示简介 › 打开方式」里设置。": "Couldn't set it. Try again, or use Get Info › Open With in Finder.",
   "界面语言": "Language", "跟随系统": "System", "简体中文": "简体中文", "重启后生效。文档内容不会被翻译。": "Takes effect after restart. Document content isn't translated.",
-  "粘贴的图片存到": "Save pasted images to", "./<文件名>.assets/": "./<file name>.assets/", "与文件同一目录": "The file's folder",
+  "粘贴的图片和文件存到": "Save pasted images and files to", "./<文件名>.assets/": "./<file name>.assets/", "与文件同一目录": "The file's folder",
   "自定义相对路径": "Custom relative path",
   "相对于文档所在的文件夹，例如 images 或 assets/img。": "Relative to the document's folder, such as images or assets/img.",
   "必须是文档所在文件夹之内的相对路径：不能以 / 或盘符开头，不能用 .. 走出去，也不能包含 : * ? < > | 等字符。改正之前不会保存。":

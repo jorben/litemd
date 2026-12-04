@@ -4,10 +4,11 @@
 //   - 内容同步（第 5 节）：PageSync 只对用户编辑计数，失焦、切换模式、收齐时立即推送；
 //   - 状态栏、提示条、查找替换、大纲、菜单命令、快捷键、外观设置、按文件状态。
 import { onDocumentReload, onDocumentState, onFileDrop, type DocumentState } from "mygo-runtime";
-import { Export, FileState, Session, Settings, Assets, Update, events, type ReadyInfo, type Status as UpdateStatus } from "../mygo";
+import { Export, FileState, Session, Settings, Assets, Update, events, type PastedFile, type ReadyInfo, type Status as UpdateStatus } from "../mygo";
 import { WysiwygEditor } from "../editor/wysiwyg";
 import { flushInlineMathEditing } from "../editor/extensions";
 import { SourceEditor } from "../editor/source";
+import { LITEMD_DOC_TYPE, dirOf, findMarkdownImageRefs, needsImport, notePaste, rewriteMarkdownRefs } from "../editor/pasteAssets";
 import { PageSync } from "../sync/pageSync";
 import { host, onHostCommand, realHost, toBase64 } from "../host";
 import { getSettings, setSettings, type PageSettings } from "../settings/store";
@@ -32,7 +33,7 @@ const LARGE = 5 * 1024 * 1024; // NF2：超过 5 MB 默认源码
 const HUGE = 20 * 1024 * 1024; // 超过 20 MB 只读源码
 /** 拖进文档窗口时在新窗口打开的文件（与 internal/start 的 IsOpenable 一致） */
 const DOC_FILE = /\.(md|markdown|mdown|mkd|txt)$/i;
-const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg)$/i;
+const IMAGE_FILE = /\.(png|jpe?g|gif|webp|avif|bmp|ico|svg|tiff?|heic|heif)$/i;
 const isMac = /Mac/i.test(navigator.platform) || /Mac OS X/.test(navigator.userAgent);
 const isWindows = /Win/i.test(navigator.platform);
 
@@ -1027,11 +1028,31 @@ export async function docPage(app: HTMLElement): Promise<void> {
     });
   });
 
-  // ---- 图片粘贴与拖入（F6.3–F6.5） ----
+  // ---- 图片与文件的粘贴、拖入（F6.3–F6.5） ----
+  /** Markdown 链接 / 图片地址：空格写成 %20。 */
+  const mdDest = (rel: string) => rel.replace(/ /g, "%20");
   async function insertImage(rel: string): Promise<void> {
-    const md = `![](${rel.replace(/ /g, "%20")})`;
+    const md = `![](${mdDest(rel)})`;
     if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "image", attrs: { src: rel, alt: "" } }).run();
     else if (source) source.insert(md);
+  }
+  function insertLink(name: string, rel: string): void {
+    if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "text", text: name, marks: [{ type: "link", attrs: { href: rel } }] }).run();
+    else source?.insert(`[${name.replace(/[[\]\\]/g, "\\$&")}](${mdDest(rel)})`);
+  }
+  /** 依次插入落盘后的文件：图片插入图片，其他文件插入链接；没有落盘的（ref 为空）汇总提示。 */
+  async function insertFiles(items: PastedFile[], skippedDetail: string): Promise<void> {
+    const skipped: string[] = [];
+    for (const it of items) {
+      if (!it.ref) skipped.push(it.name);
+      else if (it.image) await insertImage(it.ref);
+      else insertLink(it.name, it.ref);
+    }
+    if (skipped.length) {
+      const names = new Intl.ListFormat(isEnglish() ? "en" : "zh-CN").format(skipped.slice(0, 3)) + (skipped.length > 3 ? "…" : "");
+      showBanner({ key: "dropskip", kind: "warn", title: t("{n} 个文件没有插入", { n: skipped.length }),
+        detail: skippedDetail.replace("{names}", names), actions: [], closable: true });
+    } else hideBanner("dropskip");
   }
   function needSave(): void {
     showBanner({ key: "needsave", kind: "info", title: t("请先保存文档，再插入图片"), detail: t("图片会存到文档旁边的文件夹里，未命名文档还没有位置。"),
@@ -1050,25 +1071,98 @@ export async function docPage(app: HTMLElement): Promise<void> {
     }
     return false;
   }
+
+  /**
+   * 粘贴文件：访达 / 资源管理器里复制的文件由 Go 侧从系统剪贴板读出全部路径（WebView 只给页面第一个文件，
+   * 也不给路径）；剪贴板里没有文件路径时（截图、网页里复制的图片），把 WebView 给的文件内容逐个传过去。
+   */
+  async function pasteFiles(files: File[]): Promise<void> {
+    if (!state?.path) return needSave();
+    try {
+      let items = await Assets.pasteFiles();
+      let lastErr: unknown = null;
+      if (!items.length) {
+        items = [];
+        for (const f of files) {
+          try {
+            items.push(await Assets.saveFile(f.name, toBase64(new Uint8Array(await f.arrayBuffer()))));
+          } catch (err) {
+            if (isNeedSave(err)) return needSave();
+            lastErr = err;
+            items.push({ name: f.name, ref: "", image: false });
+          }
+        }
+      }
+      // 只有一个文件且失败：直接说明原因（例如图片格式不支持）
+      if (lastErr && items.length === 1) {
+        const image = files[0]?.type.startsWith("image/");
+        showBanner({ key: "imgfail", kind: "danger", title: image ? t("图片没有保存") : t("文件没有保存"), detail: errorText(lastErr), actions: [], closable: true });
+        return;
+      }
+      hideBanner("imgfail");
+      await insertFiles(items, t("{names}：无法读取、是文件夹、超过 50 MB，或图片格式不支持。"));
+    } catch (err) {
+      if (isNeedSave(err)) needSave();
+      else showBanner({ key: "imgfail", kind: "danger", title: t("粘贴的文件没有插入"), detail: errorText(err), actions: [], closable: true });
+    }
+  }
+
+  /**
+   * 粘贴文本：内容里引用的本地图片复制到本文档的图片目录（editor/pasteAssets.ts）。所见即所得由插件在插入后改写；
+   * 源码模式在这里改写文本后再插入，没有要导入的引用时照常粘贴。
+   */
+  function pasteText(e: ClipboardEvent, dt: DataTransfer): void {
+    const srcDoc = dt.getData(LITEMD_DOC_TYPE);
+    const curDir = dirOf(state?.path);
+    const importRefs = (refs: string[]) => Assets.importRefs(srcDoc, refs);
+    const onError = (err: unknown) =>
+      showBanner({ key: "imgfail", kind: "danger", title: t("粘贴内容里的图片没有复制"), detail: errorText(err), actions: [], closable: true });
+    if (mode === "wysiwyg") {
+      notePaste({ srcDoc, curDir, importRefs, onError });
+      return;
+    }
+    const editor = source;
+    const text = dt.getData("text/plain");
+    const spans = findMarkdownImageRefs(text).filter((sp) => needsImport(sp.ref, srcDoc, curDir));
+    if (!editor || !spans.length) return;
+    e.preventDefault();
+    e.stopPropagation();
+    void (async () => {
+      let out = text;
+      try {
+        const refs = [...new Set(spans.map((sp) => sp.ref))];
+        const res = await importRefs(refs);
+        out = rewriteMarkdownRefs(text, spans, new Map(refs.map((r, i) => [r, res[i] ?? ""])));
+      } catch (err) {
+        onError(err);
+      }
+      editor.insert(out);
+    })();
+  }
+
   app.addEventListener(
     "paste",
-    async (e) => {
+    (e) => {
       if (mode === "preview" || readOnly || huge) return;
-      const file = [...(e.clipboardData?.files ?? [])].find((f) => f.type.startsWith("image/"));
-      if (!file) return;
-      e.preventDefault();
-      e.stopPropagation();
-      if (!state?.path) return needSave();
-      try {
-        const rel = await Assets.saveImage(toBase64(new Uint8Array(await file.arrayBuffer())));
-        await insertImage(rel);
-      } catch (err) {
-        if (isNeedSave(err)) needSave();
-        else showBanner({ key: "imgfail", kind: "danger", title: t("图片没有保存"), detail: errorText(err), actions: [], closable: true });
+      const dt = e.clipboardData;
+      if (!dt) return;
+      if (dt.files.length) {
+        e.preventDefault();
+        e.stopPropagation();
+        void pasteFiles([...dt.files]);
+        return;
       }
+      pasteText(e, dt);
     },
     true,
   );
+  // 复制 / 剪切时附上本文档路径，粘贴到别的文档时据此找到相对路径引用的图片。只能在编辑器自己写剪贴板
+  // （ProseMirror、CodeMirror 都会 preventDefault）之后追加，所以挂在冒泡阶段。
+  for (const type of ["copy", "cut"] as const) {
+    app.addEventListener(type, (e) => {
+      if (e.defaultPrevented && e.clipboardData && state?.path) e.clipboardData.setData(LITEMD_DOC_TYPE, state.path);
+    });
+  }
   onFileDrop(async ({ paths }) => {
     // Markdown 与 .txt 由 Go 侧在新窗口打开（F1.4，main.go 的 newDocWindow），不插入
     const files = paths.filter((p) => !DOC_FILE.test(p));
@@ -1076,22 +1170,8 @@ export async function docPage(app: HTMLElement): Promise<void> {
     hideBanner("drop");
     try {
       const rels = await Assets.importDropped(files);
-      const skipped: string[] = [];
-      for (const [i, rel] of rels.entries()) {
-        const name = files[i]!.split(/[\\/]/).pop()!;
-        if (!rel) {
-          skipped.push(name); // 读不了、不是图片或太大，其他文件照常插入
-          continue;
-        }
-        if (IMAGE_FILE.test(files[i]!)) await insertImage(rel);
-        else if (mode === "wysiwyg") rich.editor.chain().focus().insertContent({ type: "text", text: name, marks: [{ type: "link", attrs: { href: rel } }] }).run();
-        else source?.insert(`[${name}](${rel.replace(/ /g, "%20")})`);
-      }
-      if (skipped.length) {
-        const names = new Intl.ListFormat(isEnglish() ? "en" : "zh-CN").format(skipped.slice(0, 3)) + (skipped.length > 3 ? "…" : "");
-        showBanner({ key: "dropskip", kind: "warn", title: t("{n} 个文件没有插入", { n: skipped.length }),
-          detail: t("{names}：不是图片、无法读取，或超过 50 MB。", { names }), actions: [], closable: true });
-      } else hideBanner("dropskip");
+      const items = rels.map((ref, i) => ({ name: files[i]!.split(/[\\/]/).pop()!, ref, image: IMAGE_FILE.test(files[i]!) }));
+      await insertFiles(items, t("{names}：不是图片、无法读取，或超过 50 MB。"));
     } catch (err) {
       if (isNeedSave(err)) needSave();
       else showBanner({ key: "imgfail", kind: "danger", title: t("拖入的文件没有插入"), detail: errorText(err), actions: [], closable: true });

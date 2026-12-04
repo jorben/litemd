@@ -102,6 +102,16 @@ export interface MenuState {
   statusbar: boolean;
 }
 
+/** PastedFile 是粘贴的一个文件的落盘结果。 */
+export interface PastedFile {
+  /** 原文件名，插入链接时作链接文字 */
+  name: string;
+  /** 插入 Markdown 的相对路径；空字符串表示没有插入（读不了、是文件夹、太大或图片格式不支持） */
+  ref: string;
+  /** 作为图片插入（否则插入链接） */
+  image: boolean;
+}
+
 /** ReadyInfo 是页面启动时拿到的上下文（技术方案 3.4 节）。 */
 export interface ReadyInfo {
   docToken: string;
@@ -335,6 +345,31 @@ export const Assets = {
    */
   importDropped(paths: string[]): Promise<string[]> {
     return call("Assets.ImportDropped", paths);
+  },
+  /**
+   * ImportRefs：粘贴的内容里引用的本地图片（F6.3）。从另一个文档复制来的相对路径按来源文档 srcDoc 解析，
+   * 绝对路径、file:// 与 lmasset 地址直接解析；是图片就复制到本文档的图片目录（目录里已有同名同内容的
+   * 文件时直接引用），已在本文档目录之内的改写为相对路径。结果与 refs 一一对应，空字符串表示原样保留
+   * （找不到、不是图片或太大）。未命名文档没有图片目录：从其他文档带来的相对路径改写为绝对路径，保证能显示。
+   */
+  importRefs(srcDoc: string, refs: string[]): Promise<string[]> {
+    return call("Assets.ImportRefs", srcDoc, refs);
+  },
+  /**
+   * PasteFiles：粘贴从访达 / 资源管理器复制的文件（F6.3）。WebView 只把第一个文件交给页面，也不给路径，
+   * 所以从系统剪贴板读取全部文件路径；剪贴板里没有文件路径（截图、网页里复制的图片）时返回空列表，页面改用
+   * SaveFile。图片按图片规则落盘（TIFF、HEIC 转成 PNG、JPEG），其他文件以原名复制到同一目录。
+   * 结果与剪贴板里的文件一一对应；某个文件读不了、是文件夹或不是能用的图片时，它的 Ref 为空，不影响其他文件。
+   */
+  pasteFiles(): Promise<PastedFile[]> {
+    return call("Assets.PasteFiles");
+  },
+  /**
+   * SaveFile：粘贴的单个文件内容（剪贴板里没有文件路径时，页面把 WebView 给的文件内容传过来）。
+   * 是图片（按文件名或文件头判断）就按图片规则落盘，否则以原名写到同一目录。
+   */
+  saveFile(name: string, data: string): Promise<PastedFile> {
+    return call("Assets.SaveFile", name, data);
   },
   /** SaveImage：粘贴的图片落盘，返回相对路径（F6.3/F6.4）。 */
   saveImage(data: string): Promise<string> {

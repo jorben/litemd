@@ -2,11 +2,13 @@ package assets
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -274,5 +276,244 @@ func TestImportDroppedSkipsBadImage(t *testing.T) {
 	}
 	if _, err := importDropped(w, doc, []string{good, filepath.Join(dir, "other.png")}); !errors.Is(err, ErrNotDropped) {
 		t.Fatalf("未拖入的路径: %v", err)
+	}
+}
+
+func TestDetectConvert(t *testing.T) {
+	cases := map[string]string{
+		"II*\x00\x08\x00\x00\x00":          ".tiff",
+		"MM\x00*\x00\x00\x00\x08":          ".tiff",
+		"\x00\x00\x00\x18ftypheic\x00\x00": ".heic",
+		"\x00\x00\x00\x18ftypmif1\x00\x00": ".heic",
+		"\x00\x00\x00\x18ftypavif\x00\x00": "", // AVIF 浏览器能显示，不转换
+		string(png):                        "",
+		"hello":                            "",
+	}
+	for head, want := range cases {
+		if got := detectConvert([]byte(head)); got != want {
+			t.Errorf("detectConvert(%q) = %q, want %q", head, got, want)
+		}
+	}
+	for _, n := range []string{"a.png", "B.TIFF", "c.heic", "d.svg"} {
+		if !IsImageName(n) {
+			t.Errorf("IsImageName(%q) = false", n)
+		}
+	}
+	if IsImageName("a.pdf") || IsImageName("tiff") {
+		t.Error("非图片扩展名")
+	}
+}
+
+// TIFF / HEIC 落盘前转换成 PNG / JPEG；转换失败或结果不对按不是图片处理。
+func TestSaveImageConverts(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "notes.md")
+	now := time.Date(2026, 11, 14, 2, 15, 30, 0, time.UTC)
+	jpg := []byte{0xFF, 0xD8, 0xFF, 0xE0, 0, 0}
+	old := convert
+	defer func() { convert = old }()
+	var got []string
+	convert = func(data []byte, from, to string) ([]byte, error) {
+		got = append(got, from+">"+to)
+		if to == ".jpg" {
+			return jpg, nil
+		}
+		return png, nil
+	}
+	if rel, err := SaveDroppedImage(doc, ".tif", []byte("II*\x00rest"), now, Rule{}); err != nil || rel != "assets/image-20261114-021530.png" {
+		t.Fatalf("TIFF: %q %v", rel, err)
+	}
+	if rel, err := SaveImage(doc, []byte("\x00\x00\x00\x18ftypheic\x00\x00"), now, Rule{}); err != nil || rel != "assets/image-20261114-021530.jpg" {
+		t.Fatalf("HEIC: %q %v", rel, err)
+	}
+	if strings.Join(got, ",") != ".tiff>.png,.heic>.jpg" {
+		t.Fatalf("转换调用 %q", got)
+	}
+	convert = func([]byte, string, string) ([]byte, error) { return []byte("garbage"), nil }
+	if _, err := SaveImage(doc, []byte("MM\x00*rest"), now, Rule{}); !errors.Is(err, ErrNotImage) {
+		t.Fatalf("转换结果不是 PNG: %v", err)
+	}
+	convert = func([]byte, string, string) ([]byte, error) { return nil, ErrNotImage }
+	if _, err := SaveImage(doc, []byte("MM\x00*rest"), now, Rule{}); !errors.Is(err, ErrNotImage) {
+		t.Fatalf("不能转换: %v", err)
+	}
+}
+
+// macOS 上用真实的 sips 转换一张 TIFF。
+func TestPlatformConvertTIFF(t *testing.T) {
+	if runtime.GOOS != "darwin" {
+		t.Skip("只有 macOS 转换 TIFF")
+	}
+	dir := t.TempDir()
+	src := filepath.Join(dir, "a.png")
+	one := "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="
+	b, _ := base64.StdEncoding.DecodeString(one)
+	os.WriteFile(src, b, 0o644)
+	tiff := filepath.Join(dir, "a.tiff")
+	if err := exec.Command("/usr/bin/sips", "-s", "format", "tiff", src, "--out", tiff).Run(); err != nil {
+		t.Skip("sips 不可用:", err)
+	}
+	data, _ := os.ReadFile(tiff)
+	rel, err := SaveDroppedImage(filepath.Join(dir, "doc.md"), ".tiff", data, time.Now(), Rule{})
+	if err != nil || filepath.Ext(rel) != ".png" {
+		t.Fatalf("%q %v", rel, err)
+	}
+	if out, _ := os.ReadFile(filepath.Join(dir, filepath.FromSlash(rel))); DetectExt(out) != ".png" {
+		t.Fatal("转换结果不是 PNG")
+	}
+}
+
+func TestSafeName(t *testing.T) {
+	cases := map[string]string{
+		"report.pdf":       "report.pdf",
+		"../../etc/passwd": "passwd",
+		`C:\x\y.txt`:       "y.txt",
+		"a:b*c?.doc":       "a_b_c_.doc",
+		"bad\x00name":      "bad_name",
+		"..":               "file",
+		"":                 "file",
+		"trail. ":          "trail",
+		"中文 名字.zip":        "中文 名字.zip",
+	}
+	for in, want := range cases {
+		if got := SafeName(in); got != want {
+			t.Errorf("SafeName(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+// 粘贴从访达复制的一批文件：图片按图片规则落盘，其他文件原名复制，坏文件跳过，不影响其他文件。
+func TestPasteFiles(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "notes.md")
+	now := time.Date(2026, 11, 14, 2, 15, 30, 0, time.UTC)
+	write := func(name string, data []byte) string {
+		p := filepath.Join(dir, "in", name)
+		os.MkdirAll(filepath.Dir(p), 0o755)
+		if err := os.WriteFile(p, data, 0o644); err != nil {
+			t.Fatal(err)
+		}
+		return p
+	}
+	img := write("a.png", png)
+	svg := write("b.svg", []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"))
+	pdf := write("报告 1.pdf", []byte("%PDF-1.7"))
+	pdf2 := filepath.Join(dir, "in2", "报告 1.pdf")
+	os.MkdirAll(filepath.Dir(pdf2), 0o755)
+	os.WriteFile(pdf2, []byte("%PDF-other"), 0o644)
+	bad := write("c.png", []byte("not an image"))
+	folder := filepath.Join(dir, "in", "folder")
+	os.MkdirAll(folder, 0o755)
+	missing := filepath.Join(dir, "in", "gone.txt")
+	out, err := pasteFiles(doc, []string{img, svg, pdf, pdf2, bad, folder, missing}, now, Rule{Kind: "assets"})
+	if err != nil || len(out) != 7 {
+		t.Fatalf("%+v %v", out, err)
+	}
+	want := []PastedFile{
+		{"a.png", "assets/image-20261114-021530.png", true},
+		{"b.svg", "assets/image-20261114-021530.svg", true},
+		{"报告 1.pdf", "assets/报告 1.pdf", false},
+		{"报告 1.pdf", "assets/报告 1-2.pdf", false},
+		{"c.png", "", false},
+		{"folder", "", false},
+		{"gone.txt", "", false},
+	}
+	for i := range want {
+		if out[i] != want[i] {
+			t.Errorf("%d: %+v, want %+v", i, out[i], want[i])
+		}
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "assets", "报告 1-2.pdf")); string(b) != "%PDF-other" {
+		t.Fatal("文件内容不对")
+	}
+	if out, err := pasteFiles(doc, nil, now, Rule{}); err != nil || out == nil || len(out) != 0 {
+		t.Fatalf("剪贴板里没有文件: %+v %v", out, err)
+	}
+	if _, err := pasteFiles("", []string{pdf}, now, Rule{}); !errors.Is(err, ErrNeedSave) {
+		t.Fatalf("未命名文档: %v", err)
+	}
+}
+
+// 剪贴板里没有文件路径时，页面传来文件内容：按文件名或文件头判断是不是图片。
+func TestSavePasted(t *testing.T) {
+	dir := t.TempDir()
+	doc := filepath.Join(dir, "notes.md")
+	now := time.Date(2026, 11, 14, 2, 15, 30, 0, time.UTC)
+	cases := []struct {
+		name string
+		data []byte
+		want PastedFile
+	}{
+		{"image.png", png, PastedFile{"image.png", "assets/image-20261114-021530.png", true}},
+		{"logo.svg", []byte("<svg xmlns='http://www.w3.org/2000/svg'/>"), PastedFile{"logo.svg", "assets/image-20261114-021530.svg", true}},
+		{"noext", png, PastedFile{"noext", "assets/image-20261114-021530-2.png", true}},
+		{"a/b/notes.txt", []byte("hello"), PastedFile{"notes.txt", "assets/notes.txt", false}},
+	}
+	for _, c := range cases {
+		got, err := savePasted(doc, c.name, c.data, now, Rule{})
+		if err != nil || got != c.want {
+			t.Errorf("savePasted(%q) = %+v %v, want %+v", c.name, got, err, c.want)
+		}
+	}
+	if _, err := savePasted(doc, "x.png", []byte("not an image"), now, Rule{}); !errors.Is(err, ErrNotImage) {
+		t.Fatalf("扩展名是图片但内容不是: %v", err)
+	}
+	if _, err := savePasted("", "x.txt", []byte("hi"), now, Rule{}); !errors.Is(err, ErrNeedSave) {
+		t.Fatalf("未命名文档: %v", err)
+	}
+}
+
+// 从另一个文档复制来的内容里的图片：复制到本文档的图片目录。
+func TestImportRefs(t *testing.T) {
+	root := t.TempDir()
+	src := filepath.Join(root, "src", "a.md")
+	os.MkdirAll(filepath.Join(root, "src", "assets"), 0o755)
+	os.WriteFile(filepath.Join(root, "src", "assets", "pic one.png"), png, 0o644)
+	os.WriteFile(filepath.Join(root, "src", "assets", "fake.png"), []byte("text"), 0o644)
+	os.WriteFile(filepath.Join(root, "src", "notes.pdf"), []byte("%PDF"), 0o644)
+	doc := filepath.Join(root, "dst", "b.md")
+	os.MkdirAll(filepath.Join(root, "dst", "img"), 0o755)
+	os.WriteFile(filepath.Join(root, "dst", "img", "own.png"), png, 0o644)
+	abs := filepath.Join(root, "src", "assets", "pic one.png")
+	refs := []string{
+		"assets/pic%20one.png",            // 0 相对来源文档，复制
+		"assets/pic one.png",              // 1 同一个文件只复制一次
+		filepath.ToSlash(abs),             // 2 绝对路径
+		"file://" + filepath.ToSlash(abs), // 3 file URL
+		"assets/missing.png",              // 4 找不到
+		"assets/fake.png",                 // 5 不是图片
+		"notes.pdf",                       // 6 不是图片
+		"https://example.com/x.png",       // 7 网络图片
+		filepath.ToSlash(filepath.Join(root, "dst", "img", "own.png")), // 8 已在本文档目录内
+	}
+	if runtime.GOOS == "windows" {
+		refs[3] = "file:///" + filepath.ToSlash(abs)
+	}
+	out, err := importRefs(doc, src, refs, Rule{Kind: "assets"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []string{"assets/pic one.png", "assets/pic one.png", "assets/pic one.png", "assets/pic one.png", "", "", "", "", "img/own.png"}
+	if strings.Join(out, "|") != strings.Join(want, "|") {
+		t.Fatalf("%q\nwant %q", out, want)
+	}
+	if b, _ := os.ReadFile(filepath.Join(root, "dst", "assets", "pic one.png")); string(b) != string(png) {
+		t.Fatal("没有复制到图片目录")
+	}
+	// 再粘贴一次：同名同内容的文件直接引用，不复制第二份
+	if out, _ := importRefs(doc, src, refs[:1], Rule{Kind: "assets"}); out[0] != "assets/pic one.png" {
+		t.Fatalf("重复粘贴: %q", out)
+	}
+	if _, err := os.Stat(filepath.Join(root, "dst", "assets", "pic one-2.png")); err == nil {
+		t.Fatal("同内容的图片复制了两份")
+	}
+	// 不知道来源文档时，相对路径无法解析，原样保留
+	if out, _ := importRefs(doc, "", refs[:1], Rule{}); out[0] != "" {
+		t.Fatalf("没有来源文档: %q", out)
+	}
+	// 未命名文档：相对路径改写为绝对路径，绝对路径原样保留
+	out, _ = importRefs("", src, []string{refs[0], refs[2]}, Rule{})
+	if out[0] != filepath.ToSlash(abs) || out[1] != "" {
+		t.Fatalf("未命名文档: %q", out)
 	}
 }

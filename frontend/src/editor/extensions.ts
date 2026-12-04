@@ -61,6 +61,8 @@ import { blankLinesGuardExtension } from "@/plugins/blankLinesGuard/tiptap";
 import { undoIntegrityExtension } from "@/plugins/undoIntegrity/tiptap";
 import { inactiveSelectionExtension } from "@/plugins/inactiveSelection/tiptap";
 import { smartPasteExtension } from "@/plugins/smartPaste/tiptap";
+import { pasteAssetsExtension } from "./pasteAssets";
+import { compositionBlockKeepExtension } from "./compositionBlockKeep";
 import { markdownPasteExtension } from "@/plugins/markdownPaste/tiptap";
 import { htmlPasteExtension } from "@/plugins/htmlPaste/tiptap";
 import { codePasteExtension } from "@/plugins/codePaste/tiptap";
@@ -145,10 +147,14 @@ export function buildExtensions(): Extensions {
     tableScrollFreezeExtension,
     blockEscapeExtension,
     compositionGuardExtension,
+    // litemd: 输入法上屏时 WebKit 会删掉组字占满的整个块（标题变成段落），这里还原
+    compositionBlockKeepExtension,
     blockImageExtension,
     imageViewExtension,
     footnotePopupExtension.configure({ store: useFootnotePopupStore }),
     smartPasteExtension,
+    // litemd: 粘贴内容里引用的本地图片复制到当前文档的图片目录
+    pasteAssetsExtension,
     markdownPasteExtension.configure({ getMode: () => "auto", getPreserveLineBreaks: () => false }),
     htmlPasteExtension.configure({ getPasteSettings: currentPasteSettings }),
     codePasteExtension.configure({ getPasteSettings: currentPasteSettings }),
