@@ -20,6 +20,8 @@ import { applyAppearance, stepFont, watchSystemTheme } from "./theme";
 import { bindFindToVmark, findState, onFind, replaceAllInWysiwyg, replaceCurrentInWysiwyg, setFind, stepFind } from "./find";
 import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
 import { countWords, sourceHeadings } from "./text";
+import { outlineHidden, outlineTree, visibleAnchor, type OutlineTree } from "./outline";
+import { mapByAnchors } from "./splitScroll";
 import { buildExportHtml } from "./exportHtml";
 import { CaretHint, type FormatChain } from "./caretFormat";
 import { ImagePopup } from "./imagePopup";
@@ -49,6 +51,8 @@ const ICON = {
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.5"/>',
   warn: '<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
 };
+/** 大纲跳转后标题离视口顶部的距离（分屏同步也以这条线对齐两侧） */
+const OUTLINE_MARGIN = 16;
 const svg = (p: string) => `<svg class="lm-i" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
 const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
 
@@ -111,15 +115,28 @@ export async function docPage(app: HTMLElement): Promise<void> {
   let fmtText = "";
   let fmtTitle = "";
   let splitTimer = 0;
-  let scrollLock = false;
+  // 分屏同步滚动的主动方：用户正在操作的窗格，只有它的滚动带动另一侧（null 时默认源码侧）
+  let splitDriver: HTMLElement | null = null;
+  // 分屏两侧一一对应的标题锚点：源码行号（0 起）与预览文档位置，预览重绘时重算
+  let splitAnchors: { lines: number[]; pos: number[] } = { lines: [], pos: [] };
+  let splitRO: ResizeObserver | null = null;
+  let splitResyncRaf = 0;
   let statusTimer = 0;
   let saveFlash = "";
   let findBuilt = false;
   let findReplace = false;
   let findGuard = false;
   let outlineTimer = 0;
+  let outlineMarkRaf = 0;
+  // 预览等跟视野的模式：点大纲后平滑滚动途经的标题不参与高亮，免得大纲跟着中间标题来回滚（「前摇」）
+  let outlineNavLock = -1;
+  let outlineNavTimer = 0;
   let fsTimer = 0;
   let heads: Array<{ level: number; text: string; pos?: number; line?: number }> = [];
+  let headTree: OutlineTree = outlineTree([]);
+  let headHidden: boolean[] = [];
+  const collapsed = new Set<string>(); // 折叠的标题键（默认全展开）
+  let outlineCur = -1; // 上次高亮的标题；变化时才把它滚进大纲视野，不跟用户手动滚大纲抢
 
   app.className = "lm-doc";
   app.innerHTML = `
@@ -155,6 +172,7 @@ export async function docPage(app: HTMLElement): Promise<void> {
     onUserEdit: () => sync.edit(),
     onTransaction: () => {
       scheduleOutline();
+      scheduleOutlineMark();
       scheduleToolbar();
     },
   });
@@ -187,13 +205,16 @@ export async function docPage(app: HTMLElement): Promise<void> {
       readOnly: readOnly || huge,
       tabSize: getSettings().tabWidth,
       onUserEdit: () => sync.edit(),
+      onSelection: () => scheduleOutlineMark(),
       onChange: () => {
         scheduleStatus();
         scheduleOutline();
+        scheduleOutlineMark();
         if (mode === "split") scheduleSplit();
         if (findState().isOpen) runSourceFind();
       },
     });
+    claimSplitDriver(ed.scroller);
     ed.scroller.addEventListener("scroll", () => {
       syncSplitScroll(ed.scroller);
       markOutline();
@@ -229,10 +250,14 @@ export async function docPage(app: HTMLElement): Promise<void> {
       }
     }
     if (splitPreview && next !== "split") {
+      splitRO?.disconnect();
+      splitRO = null;
       splitPreview.destroy();
       splitPreview = null;
+      splitAnchors = { lines: [], pos: [] };
     }
     mode = next;
+    splitDriver = null; // 源码编辑器可能已重建，旧窗格作废；回到默认的源码侧主动
     if (next !== "preview") lastEdit = next;
     main.dataset.mode = next;
     main.classList.toggle("lm-swapped", swapped);
@@ -297,17 +322,114 @@ export async function docPage(app: HTMLElement): Promise<void> {
       el.className = "tiptap-editor lm-split-preview";
       richScroll.appendChild(el);
       splitPreview = new WysiwygEditor({ element: el, text: source.text, editable: false });
+      // 预览高度变化（重绘、图片/公式/图表延迟渲染）后按源码侧重新对齐
+      splitRO = new ResizeObserver(scheduleSplitResync);
+      splitRO.observe(el);
     } else splitPreview.load(source.text);
+    splitAnchors = pairSplitAnchors();
+    scheduleSplitResync();
   }
+  /**
+   * 两侧标题配对。数量一致时按序号一一对应；不一致（如标题写在 HTML 块里，两侧识别不同）时
+   * 按「级别 + 文本」顺序贪心匹配，只用配上的标题做锚点。
+   */
+  function pairSplitAnchors(): { lines: number[]; pos: number[] } {
+    if (!source || !splitPreview) return { lines: [], pos: [] };
+    const src = sourceHeadings(source.text);
+    const pre: Array<{ level: number; text: string; pos: number }> = [];
+    splitPreview.doc.forEach((node, offset) => {
+      if (node.type.name === "heading") pre.push({ level: node.attrs.level as number, text: node.textContent, pos: offset });
+    });
+    if (src.length === pre.length) return { lines: src.map((h) => h.line), pos: pre.map((h) => h.pos) };
+    const lines: number[] = [];
+    const pos: number[] = [];
+    let j = 0;
+    for (const h of src) {
+      const k = pre.findIndex((p, idx) => idx >= j && p.level === h.level && p.text.trim() === h.text.trim());
+      if (k < 0) continue;
+      lines.push(h.line);
+      pos.push(pre[k]!.pos);
+      j = k + 1;
+    }
+    return { lines, pos };
+  }
+  function scheduleSplitResync(): void {
+    if (splitResyncRaf) return;
+    splitResyncRaf = requestAnimationFrame(() => {
+      splitResyncRaf = 0;
+      if (source && (splitDriver ?? source.scroller) === source.scroller) syncSplitScroll(source.scroller);
+    });
+  }
+  /**
+   * 只由主动方带动另一侧，被带动的一侧（含它自己的滚动锚定、延迟渲染引起的位移）不反向同步。
+   * 原先用「一帧锁」防回环，但被设置一侧的 scroll 事件在下一帧才派发，锁已解开，两侧来回同步；
+   * 长文档的高度又在边滚边测量（CodeMirror 估算行高、预览延迟渲染），比例换算回不到原值，
+   * 于是持续互相拉扯（展开大纲改变宽度、触发重排时最明显）。
+   */
   function syncSplitScroll(from: HTMLElement): void {
-    if (mode !== "split" || scrollLock) return;
-    const to = from === richScroll ? source?.scroller : richScroll;
-    if (!to) return;
-    scrollLock = true;
-    const r = from.scrollTop / Math.max(1, from.scrollHeight - from.clientHeight);
-    to.scrollTop = r * (to.scrollHeight - to.clientHeight);
-    requestAnimationFrame(() => (scrollLock = false));
+    if (alignSplit(from)) settleSplit();
   }
+  /**
+   * 设置后再逐帧复核，直到连续 3 帧不再移动（最多 30 帧）：被带动侧滚到新位置后才渲染、测量那里的内容
+   * （CodeMirror 把估算行高换成实测），标题随之挪位，一次设置对不准。
+   */
+  let splitSettleRaf = 0;
+  function settleSplit(): void {
+    if (splitSettleRaf) return;
+    let frames = 0;
+    let still = 0;
+    const step = () => {
+      splitSettleRaf = 0;
+      if (mode !== "split" || !source || ++frames > 30) return;
+      still = alignSplit(splitDriver ?? source.scroller) ? 0 : still + 1;
+      if (still < 3) splitSettleRaf = requestAnimationFrame(step);
+    };
+    splitSettleRaf = requestAnimationFrame(step);
+  }
+  /** 按主动侧位置对齐另一侧，返回是否移动了 */
+  function alignSplit(from: HTMLElement): boolean {
+    if (mode !== "split" || !source) return false;
+    if (from !== (splitDriver ?? source.scroller)) return false;
+    const to = from === richScroll ? source.scroller : richScroll;
+    const toMax = to.scrollHeight - to.clientHeight;
+    let top: number;
+    if (from.scrollTop >= from.scrollHeight - from.clientHeight - 1) top = toMax; // 主动侧到底，另一侧也到底
+    else if (from.scrollTop <= 0) top = 0;
+    else {
+      // 按标题锚点对齐（内容坐标），标题之间插值；比纯滚动比例准（代码块、图片等两侧高度差异大）
+      const view = source.view;
+      const srcRect = source.scroller.getBoundingClientRect();
+      const srcBase = view.documentTop - srcRect.top + source.scroller.scrollTop;
+      const srcTop = (i: number) => {
+        const d = view.state.doc;
+        return view.lineBlockAt(d.line(Math.min(splitAnchors.lines[i]! + 1, d.lines)).from).top + srcBase;
+      };
+      const preRect = richScroll.getBoundingClientRect();
+      const preTop = (i: number) => {
+        const dom = splitPreview?.editor.view.nodeDOM(splitAnchors.pos[i]!) as HTMLElement | null | undefined;
+        return dom ? dom.getBoundingClientRect().top - preRect.top + richScroll.scrollTop : 0;
+      };
+      const n = splitPreview ? splitAnchors.lines.length : 0;
+      // 对齐基准线：视口顶部往下 K 处，取大纲跳转后源码标题所在的位置（revealLine 的上边距），
+      // 这样点大纲时两侧的标题正好落在同一高度，而不是落在插值段里
+      const k = OUTLINE_MARGIN;
+      const y = from.scrollTop + k;
+      top =
+        (from === richScroll
+          ? mapByAnchors(y, n, preTop, srcTop, from.scrollHeight, to.scrollHeight)
+          : mapByAnchors(y, n, srcTop, preTop, from.scrollHeight, to.scrollHeight)) - k;
+      top = Math.max(0, Math.min(toMax, top));
+    }
+    if (Math.abs(to.scrollTop - top) < 1) return false;
+    to.scrollTop = top;
+    return true;
+  }
+  /** 用户在某个窗格滚轮、按下、触摸、聚焦或按键，它就成为分屏同步的主动方 */
+  function claimSplitDriver(el: HTMLElement): void {
+    const claim = () => (splitDriver = el);
+    for (const ev of ["wheel", "pointerdown", "touchstart", "keydown", "focusin"]) el.addEventListener(ev, claim, { passive: true });
+  }
+  claimSplitDriver(richScroll);
   richScroll.addEventListener("scroll", () => {
     syncSplitScroll(richScroll);
     markOutline();
@@ -642,11 +764,43 @@ export async function docPage(app: HTMLElement): Promise<void> {
         if (node.type.name === "heading") heads.push({ level: node.attrs.level as number, text: node.textContent, pos: offset });
       });
     }
+    headTree = outlineTree(heads);
+    for (const k of [...collapsed]) if (!headTree.keys.includes(k)) collapsed.delete(k);
+    headHidden = outlineHidden(headTree, collapsed);
     const nav = outline.querySelector("nav")!;
     nav.innerHTML = heads.length
-      ? heads.map((h, i) => `<a href="#" data-i="${i}" data-l="${h.level}">${esc(h.text)}</a>`).join("")
+      ? heads
+          .map((h, i) => {
+            const kids = headTree.hasKids[i];
+            const exp = kids ? ` aria-expanded="${!collapsed.has(headTree.keys[i]!)}"` : "";
+            const tw = `<span class="tw"${kids ? " data-tg" : ""}>${kids ? svg(ICON.down) : ""}</span>`;
+            return `<a href="#" data-i="${i}" data-l="${h.level}" style="--d:${headTree.depth[i]}"${exp}${headHidden[i] ? " hidden" : ""}>${tw}<span class="tx">${esc(h.text)}</span></a>`;
+          })
+          .join("")
       : `<div class="lm-empty">${t("文档里还没有标题")}</div>`;
+    outlineCur = -1;
     markOutline();
+  }
+  function toggleHead(i: number, open?: boolean): void {
+    const k = headTree.keys[i];
+    if (!k || !headTree.hasKids[i]) return;
+    if (open ?? collapsed.has(k)) collapsed.delete(k);
+    else collapsed.add(k);
+    headHidden = outlineHidden(headTree, collapsed);
+    outline.querySelectorAll<HTMLAnchorElement>("a[data-i]").forEach((a, j) => {
+      a.hidden = headHidden[j]!;
+      if (j === i) a.setAttribute("aria-expanded", String(!collapsed.has(k)));
+    });
+    outlineCur = -1;
+    markOutline();
+  }
+  /** 只滚大纲自己的滚动容器（scrollIntoView 会连带滚动外层），高亮项不在视野时滚到中间 */
+  function revealOutlineItem(a: HTMLElement): void {
+    const nav = outline.querySelector("nav")!;
+    const n = nav.getBoundingClientRect();
+    const r = a.getBoundingClientRect();
+    if (r.top >= n.top && r.bottom <= n.bottom) return;
+    nav.scrollTop += r.top - n.top - (n.height - r.height) / 2;
   }
   function headTop(h: (typeof heads)[number]): number {
     if (h.pos !== undefined) {
@@ -659,24 +813,112 @@ export async function docPage(app: HTMLElement): Promise<void> {
     }
     return 0;
   }
-  function markOutline(): void {
-    if (!outlineOn || !heads.length) return;
+  /** 编辑模式下大纲高亮跟光标走；只读的源码（只读/超大文件）没有可见光标，仍跟视野 */
+  function followCaret(): boolean {
+    if (mode === "wysiwyg") return true;
+    return (mode === "source" || mode === "split") && !readOnly && !huge && !!source;
+  }
+  /** 光标移动（含纯选区事务）要刷新高亮；推迟一帧，编辑器构造时的事务触发时 rich 还没赋值 */
+  function scheduleOutlineMark(): void {
+    if (!outlineOn || outlineMarkRaf) return;
+    outlineMarkRaf = requestAnimationFrame(() => {
+      outlineMarkRaf = 0;
+      if (followCaret()) markOutline();
+    });
+  }
+  /**
+   * 当前标题：编辑模式（所见即所得、源码、分屏）高亮光标所在的最细章节（光标前最近的标题，
+   * 光标在首个标题之前则不高亮）；预览与只读源码高亮视野顶部的标题。
+   */
+  function currentHead(): number {
+    if (followCaret()) {
+      let cur = -1;
+      if (mode === "wysiwyg") {
+        const at = rich.editor.state.selection.from;
+        heads.forEach((h, i) => {
+          if (h.pos !== undefined && h.pos < at) cur = i;
+        });
+      } else if (source) {
+        const st = source.view.state;
+        const line = st.doc.lineAt(st.selection.main.head).number - 1; // 0 起，与 sourceHeadings 一致
+        heads.forEach((h, i) => {
+          if (h.line !== undefined && h.line <= line) cur = i;
+        });
+      }
+      return cur;
+    }
     const sc = activeScroller();
-    if (!sc) return;
+    if (!sc) return -1;
     let cur = 0;
     heads.forEach((h, i) => {
       if (headTop(h) - 48 <= sc.scrollTop) cur = i;
     });
-    outline.querySelectorAll("a").forEach((a, i) => a.classList.toggle("cur", i === cur));
+    return cur;
+  }
+  /** 内容滚动停下 150ms 后解除点击锁定；滚动事件会经 markOutline 不断续期 */
+  function armOutlineNavUnlock(): void {
+    clearTimeout(outlineNavTimer);
+    outlineNavTimer = window.setTimeout(() => {
+      outlineNavLock = -1;
+      markOutline();
+    }, 150);
+  }
+  function markOutline(): void {
+    if (!outlineOn || !heads.length) return;
+    let cur: number;
+    if (outlineNavLock >= 0 && !followCaret()) {
+      cur = outlineNavLock;
+      armOutlineNavUnlock();
+    } else cur = currentHead();
+    cur = visibleAnchor(headTree, headHidden, cur);
+    const items = outline.querySelectorAll<HTMLAnchorElement>("a[data-i]");
+    items.forEach((a, i) => a.classList.toggle("cur", i === cur));
+    if (cur !== outlineCur && items[cur]) revealOutlineItem(items[cur]);
+    outlineCur = cur;
   }
   outline.addEventListener("click", (e) => {
     const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-i]");
     if (!a) return;
     e.preventDefault();
+    if ((e.target as HTMLElement).closest("[data-tg]")) return toggleHead(Number(a.dataset.i));
     const h = heads[Number(a.dataset.i)];
     if (!h) return;
-    const sc = activeScroller();
-    if (sc) sc.scrollTo({ top: Math.max(0, headTop(h) - 16), behavior: "smooth" });
+    // 编辑模式高亮跟光标走：点大纲时把光标放到标题末尾。所见即所得必须先移光标、交焦点，下一帧再平滑滚动：
+    // 编辑器从无焦点到获得焦点时（focusPreventScroll 及选区写回 DOM）会打断正在进行的平滑滚动，
+    // 表现为第一次点击只移光标、第二次才滚到位
+    if (followCaret()) {
+      if (mode === "wysiwyg" && h.pos !== undefined) {
+        const node = rich.editor.state.doc.nodeAt(h.pos);
+        if (node) {
+          rich.editor.commands.setTextSelection(h.pos + node.nodeSize - 1);
+          rich.editor.view.focus();
+        }
+      } else if (source) source.focus();
+    } else {
+      // 高亮直接定到目标，滚动过程中保持不动
+      outlineNavLock = Number(a.dataset.i);
+      markOutline();
+    }
+    if (source && h.line !== undefined && (mode === "source" || mode === "split")) {
+      // 源码 / 分屏：交给 CodeMirror 按真实行高定位（见 revealLine）；分屏由源码侧带动预览
+      splitDriver = source.scroller;
+      source.revealLine(h.line, followCaret(), OUTLINE_MARGIN);
+      return;
+    }
+    requestAnimationFrame(() => {
+      const sc = activeScroller();
+      if (sc) sc.scrollTo({ top: Math.max(0, headTop(h) - OUTLINE_MARGIN), behavior: "smooth" });
+    });
+  });
+
+  // 键盘：← 折叠 / → 展开当前聚焦的标题
+  outline.addEventListener("keydown", (e) => {
+    const a = (e.target as HTMLElement).closest<HTMLAnchorElement>("a[data-i]");
+    if (!a || (e.key !== "ArrowLeft" && e.key !== "ArrowRight")) return;
+    const i = Number(a.dataset.i);
+    if (!headTree.hasKids[i]) return;
+    e.preventDefault();
+    toggleHead(i, e.key === "ArrowRight");
   });
 
   // ---- 菜单状态与按文件状态 ----
