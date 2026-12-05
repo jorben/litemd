@@ -5,7 +5,9 @@
 #   frontend      Linux 上跑一次：空白检查、TS 客户端同步、typecheck、lint、vitest。
 #                 vitest 在 Node 里跑、与平台无关（.gitattributes 保证各平台都以 LF 检出），不必三平台重复。
 #   go (Linux)    go 检查与测试，再交叉构建 Linux 与 Windows 安装包——与 build.yml 发布时的做法一致（NSIS）。
-#   go (macOS)    go 测试（含 darwin 专属代码），再构建 macOS 安装包。macOS runner 最紧缺，整个 CI 只占一个。
+#   go (macOS)    go 测试（含 darwin 专属代码），再构建 macOS 安装包。macOS runner 最紧缺，整个 CI 只占一个；
+#                 用 Intel（macos-26-intel）而非 arm64 的 macos-latest，后者排队太久。
+#                 macOS 26 是最后一个支持 Intel 的版本，该 label 下线后需切回 arm64。
 #   go (Windows)  只跑 go vet / go test，验证 Windows 上的路径与文件行为；不装 Node、不构建。
 name: CI
 
@@ -90,8 +92,8 @@ jobs:
             # windows/amd64 与发布时一样在 Linux 上交叉构建（需要 NSIS）
             platform: "linux/amd64,windows/amd64"
           - name: macOS
-            os: macos-latest
-            platform: "darwin/arm64"
+            os: macos-26-intel
+            platform: "darwin/amd64"
           - name: Windows
             os: windows-latest
             platform: "" # 只测试，不构建
