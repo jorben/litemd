@@ -33,6 +33,8 @@ export function cleanClone(root: HTMLElement): HTMLElement {
   });
   // 导出时正选中的图片、分隔线不带选中样式
   c.querySelectorAll(".ProseMirror-selectednode").forEach((el) => el.classList.remove("ProseMirror-selectednode"));
+  // 载入中的半透明占位样式不带到导出文件里（图片在导出页面里会重新载入）
+  c.querySelectorAll(".image-loading").forEach((el) => el.classList.remove("image-loading"));
   c.removeAttribute("contenteditable");
   return c;
 }
@@ -115,7 +117,8 @@ export async function buildExportHtml(root: HTMLElement, o: ExportOptions): Prom
       if (orig) img.setAttribute("src", orig);
       continue;
     }
-    if (/^(data:|https?:)/i.test(src)) continue;
+    // 空 src（没能解析的图片）不去 fetch：fetch("") 取到的是当前页面本身
+    if (!src.trim() || /^(data:|https?:)/i.test(src)) continue;
     const d = await toDataURL(src);
     if (d) img.setAttribute("src", d);
   }
