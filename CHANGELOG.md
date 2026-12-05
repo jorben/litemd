@@ -4,6 +4,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.5] - 2026-12-05
+### :sparkles: New Features
+- [`d09f1b4`](https://github.com/jorben/litemd/commit/d09f1b4e79f3b911dcb2a3f9df5898bca9f967d9) - **outline**: ✨ Add collapsible headings and caret-following outline *(commit by [@jorben](https://github.com/jorben))*
+
+### :bug: Bug Fixes
+- [`4ed7acb`](https://github.com/jorben/litemd/commit/4ed7acbf2765c1a8baf6b97283a349a8e96912f4) - **editor**: 🐛 Keep headings when IME input replaces their text *(commit by [@jorben](https://github.com/jorben))*
+- [`4f5de8f`](https://github.com/jorben/litemd/commit/4f5de8f5609b7756e136ed4be4d5c84977a7f03b) - **editor**: 🐛 Copy pasted files and images into the assets folder *(commit by [@jorben](https://github.com/jorben))*
+- [`d016ec8`](https://github.com/jorben/litemd/commit/d016ec86a62de16a7382255cd44e1d7d1ee441f7) - **export**: 🐛 Embed every image when exporting PDF/HTML *(commit by [@jorben](https://github.com/jorben))*
+- [`ac99c3a`](https://github.com/jorben/litemd/commit/ac99c3ac9d8ed1ab6525637899b512b90275fc85) - **editor**: 🐛 Show inline images with relative paths *(commit by [@jorben](https://github.com/jorben))*
+
+
 ## [0.1.4] - 2026-12-02
 ### :sparkles: New Features
 - [`e768a64`](https://github.com/jorben/litemd/commit/e768a64dd518fe032402071cdad2fcad4ff6cc4c) - **shell**: ✨ Show the full format chain in the status bar *(commit by [@jorben](https://github.com/jorben))*
@@ -124,3 +135,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [0.1.2]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.2
 [0.1.3]: https://github.com/jorben/litemd/compare/v0.1.1...0.1.3
 [0.1.4]: https://github.com/jorben/litemd/compare/0.1.3...0.1.4
+[0.1.5]: https://github.com/jorben/litemd/compare/0.1.4...0.1.5
