@@ -103,7 +103,9 @@ export async function resolveMediaPath(src: string, context: MediaPathContext): 
 
   try {
     const documentPath = context.documentPath();
-    if (!documentPath) return src;
+    // litemd: 没有绑定 hostDocument，前端拿不到文档路径。lmasset 协议由 Go 侧 assets.Resolve 按文档目录
+    // 解析相对路径（与块级图片的 resolveMediaSrc 一致），直接交给它；原样返回会按页面地址解析而载入失败
+    if (!documentPath) return convertFileSrc(normalizePathForAsset(decodedSrc));
 
     const docDir = await dirname(documentPath);
     const absolutePath = await join(docDir, decodedSrc.replace(/^\.\//, ""));
