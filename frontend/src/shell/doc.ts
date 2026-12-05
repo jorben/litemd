@@ -17,6 +17,7 @@ import { useLinkCreatePopupStore } from "@/stores/linkCreatePopupStore";
 import { bindHostPopups } from "@/plugins/shared/hostPopups";
 import { bindHostSettings } from "@/plugins/shared/hostSettings";
 import { MATH_BLOCK_LANGUAGE } from "@/utils/markdownPipeline/mdastBlockConverters";
+import { flushNearViewport } from "@/plugins/shared/nearViewport";
 import { applyAppearance, stepFont, watchSystemTheme } from "./theme";
 import { bindFindToVmark, findState, onFind, replaceAllInWysiwyg, replaceCurrentInWysiwyg, setFind, stepFind } from "./find";
 import { commandForKey, Deduper, FIELD_COMMANDS, isTextField } from "./keys";
@@ -1174,6 +1175,9 @@ export async function docPage(app: HTMLElement): Promise<void> {
     const base = info.assetBase;
     const title = (state?.name ?? info.name).replace(/\.(md|markdown|mdown|mkd|txt)$/i, "");
     try {
+      // 图片、行内公式只在接近视口时才渲染（vmark #1565）：没滚动到的图片 src 为空。导出读的是 DOM，
+      // 先把延迟的渲染全部跑完并等图片载入（每张最多等 LOAD_SETTLE_TIMEOUT_MS）
+      await flushNearViewport(root);
       const html = await buildExportHtml(root, {
         title,
         embedImages: opts.embed,

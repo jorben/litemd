@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { buildExportHtml, cleanClone, EXPORT_CSP, EXPORT_CSP_OFFLINE } from "./exportHtml";
 
 describe("导出 HTML（F8，第 7 节）", () => {
@@ -54,5 +54,18 @@ describe("导出 HTML（F8，第 7 节）", () => {
     d.innerHTML = `<hr class="ProseMirror-selectednode"><figure class="block-image ProseMirror-selectednode"><img src="a.png"></figure>`;
     const c = cleanClone(d);
     expect(c.querySelector(".ProseMirror-selectednode")).toBeNull();
+  });
+  it("未载入的图片（src 为空）不去 fetch，去掉载入中的占位样式", async () => {
+    const d = document.createElement("div");
+    d.innerHTML = `<figure class="block-image image-loading"><img src="" alt="x"></figure><img class="inline-image image-loading" src="">`;
+    const f = vi.fn(async () => new Response(""));
+    vi.stubGlobal("fetch", f);
+    try {
+      const html = await buildExportHtml(d, { title: "t", embedImages: true });
+      expect(f).not.toHaveBeenCalled();
+      expect(html).not.toContain("image-loading");
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
