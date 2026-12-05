@@ -12,8 +12,9 @@ const config: Config = {
   copyright: "© 2026 Jorben",
   license: "Apache-2.0",
   devUrl: "http://localhost:5173",
-  devCommand: "pnpm -C frontend dev:web",
-  buildCommand: "pnpm -C frontend build:web",
+  // 先 cd 再调用 pnpm：corepack 按当前目录选 pnpm 版本，需要读到 frontend/package.json 的 packageManager
+  devCommand: "cd frontend && pnpm dev:web",
+  buildCommand: "cd frontend && pnpm build:web",
   frontendDist: "frontend/dist",
   bindings: "frontend/src/mygo.ts",
   out: "build",

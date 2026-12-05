@@ -6,7 +6,9 @@
 #   make dev ARGS="-lang en"
 
 MYGO    ?= go tool mygo
-PNPM    ?= pnpm -C frontend
+# 先进入 frontend 再调用 pnpm：corepack 按当前目录的 package.json 选 pnpm 版本，在仓库根目录用
+# pnpm -C frontend 会用上全局版本，与 packageManager 不一致时报 ERR_PNPM_BAD_PM_VERSION
+PNPM    ?= cd frontend && pnpm
 ARGS    ?=
 GOFILES := main.go internal scripts/make-icon
 
