@@ -267,3 +267,61 @@ describe("container alert blocks in preview & WYSIWYG", () => {
     }
   });
 });
+
+describe("litemd aliases and ::: details in preview & WYSIWYG", () => {
+  it.each([
+    ["info", "NOTE", "alert-note", "INFO"],
+    ["danger", "CAUTION", "alert-caution", "DANGER"],
+  ] as const)("renders ::: %s with the %s style and its own title", (kw, type, cls, title) => {
+    const { ed, host } = makeEditor(`::: ${kw}\nHello world.\n:::\n`, false);
+    try {
+      const block = host.querySelector<HTMLElement>(".alert-block");
+      expect(block!.classList.contains(cls)).toBe(true);
+      expect(block!.getAttribute("data-alert-type")).toBe(type);
+      expect(block!.querySelector(".alert-title")?.textContent).toBe(title);
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("switching an alias block's type drops the alias from title and file", () => {
+    const { ed, host } = makeEditor("::: info\n正文\n:::\n", true);
+    try {
+      // 光标放进提示块的第一个段落（alertBlock 0 → paragraph 1 → 文字 2）
+      ed.editor.view.dispatch(ed.editor.state.tr.setSelection(TextSelection.create(ed.editor.state.doc, 2)));
+      expect(ed.editor.commands.setAlertType("WARNING")).toBe(true);
+      expect(host.querySelector(".alert-title")?.textContent).toBe("WARNING");
+      expect(ed.serialize()).toBe("::: warning\n正文\n:::\n");
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("renders ::: details as a collapsible block", () => {
+    const { ed, host } = makeEditor("::: details 点我展开\n折叠内容\n:::\n\n::: details\n无标题\n:::\n", false);
+    try {
+      const blocks = host.querySelectorAll<HTMLElement>("details.details-block");
+      expect(blocks).toHaveLength(2);
+      expect(blocks[0]!.querySelector("summary")?.textContent).toBe("点我展开");
+      expect(blocks[0]!.textContent).toContain("折叠内容");
+      expect(blocks[1]!.querySelector("summary")?.textContent).toBe("Details");
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+
+  it("keeps ::: info and ::: details byte-for-byte when editing elsewhere", () => {
+    const original = "开头。\n\n::: info 说明\n内容。\n:::\n\n::: details 展开\n隐藏。\n:::\n";
+    const { ed, host } = makeEditor(original, true);
+    try {
+      ed.editor.view.dispatch(ed.editor.state.tr.insertText("改", 1));
+      expect(ed.serialize()).toBe(original.replace("开头。", "改开头。"));
+    } finally {
+      ed.destroy();
+      host.remove();
+    }
+  });
+});

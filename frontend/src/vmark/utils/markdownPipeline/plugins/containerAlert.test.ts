@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { parseMarkdownToMdast } from "../parser";
 import { parseMarkdown, serializeMarkdown } from "../adapter";
 import { testSchema } from "../testSchema";
-import type { Alert } from "../types";
+import type { Alert, Details } from "../types";
 
 describe("remarkContainerAlert — parsing", () => {
   it.each([
@@ -49,9 +49,6 @@ describe("remarkContainerAlert — parsing", () => {
   });
 
   it.each([
-    "::: info\nInfo block\n:::\n",
-    "::: danger\nDanger block\n:::\n",
-    "::: details\nDetails block\n:::\n",
     "::: custom\nCustom block\n:::\n",
     "::: tips\nPlural keyword\n:::\n",
     "::: note-extra\nHyphenated keyword\n:::\n",
@@ -222,5 +219,81 @@ describe("remarkContainerAlert — ProseMirror & roundtrip serialization", () =>
     // Re-parse verifies semantic stability
     const reparsed = parseMarkdown(testSchema, out);
     expect(reparsed.eq(doc)).toBe(true);
+  });
+});
+
+describe("remarkContainerAlert — litemd aliases and ::: details", () => {
+  it.each([
+    ["info", "NOTE"],
+    ["danger", "CAUTION"],
+    ["INFO", "NOTE"],
+    ["Danger", "CAUTION"],
+  ] as const)("parses ::: %s as a %s alert that remembers its keyword", (keyword, expectedType) => {
+    const alert = parseMarkdownToMdast(`::: ${keyword}\nBody.\n:::\n`).children[0] as unknown as Alert;
+    expect(alert.type).toBe("alert");
+    expect(alert.alertType).toBe(expectedType);
+    expect(alert.style).toBe("container");
+    expect(alert.keyword).toBe(keyword.toLowerCase());
+  });
+
+  it("does not set a keyword for the five standard types", () => {
+    const alert = parseMarkdownToMdast("::: note\nBody.\n:::\n").children[0] as unknown as Alert;
+    expect(alert.keyword).toBeUndefined();
+  });
+
+  it("parses ::: details into a container details node, with or without a summary", () => {
+    const [untitled, titled] = parseMarkdownToMdast(
+      "::: details\nHidden.\n:::\n\n::: details 点我展开\nHidden too.\n:::\n",
+    ).children as unknown as Details[];
+    expect(untitled.type).toBe("details");
+    expect(untitled.style).toBe("container");
+    expect(untitled.summary).toBeUndefined();
+    expect("alertType" in untitled).toBe(false);
+    expect(untitled.children.map((c) => c.type)).toEqual(["paragraph"]);
+    expect(untitled.position?.end.line).toBe(3);
+    expect(titled.type).toBe("details");
+    expect(titled.summary).toBe("点我展开");
+  });
+
+  it("tracks a nested ::: details or alias so its closer does not end the outer block", () => {
+    const md = "::: tip\nOuter.\n\n::: details Inner\nIn details.\n:::\n\n::: info\nIn info.\n:::\nStill outer.\n:::\n";
+    const mdast = parseMarkdownToMdast(md);
+    expect(mdast.children).toHaveLength(1);
+    const tip = mdast.children[0] as unknown as Alert;
+    expect(tip.children.map((c) => c.type)).toEqual(["paragraph", "details", "alert", "paragraph"]);
+  });
+
+  it.each([
+    "::: info\nInfo body.\n:::\n",
+    "::: danger 小心\nDanger body.\n:::\n",
+    "::: details\nCollapsed body.\n:::\n",
+    "::: details 点我 **展开**\nCollapsed body.\n\n- item\n:::\n",
+    ":::: details Outer\n::: info\nInner.\n:::\n::::\n",
+    "::::: details Long fence\nBody.\n:::::\n",
+  ])("round-trips through ProseMirror unchanged: %j", (md) => {
+    const doc = parseMarkdown(testSchema, md);
+    expect(serializeMarkdown(testSchema, doc)).toBe(md);
+    expect(parseMarkdown(testSchema, serializeMarkdown(testSchema, doc)).eq(doc)).toBe(true);
+  });
+
+  it("maps aliases to the existing alert style in ProseMirror", () => {
+    const doc = parseMarkdown(testSchema, "::: info\nA.\n:::\n\n::: danger\nB.\n:::\n");
+    expect(doc.child(0).attrs).toMatchObject({ alertType: "NOTE", alertStyle: "container", keyword: "info" });
+    expect(doc.child(1).attrs).toMatchObject({ alertType: "CAUTION", alertStyle: "container", keyword: "danger" });
+  });
+
+  it("drops the alias when the alert type no longer matches it", () => {
+    const doc = parseMarkdown(testSchema, "::: info\nA.\n:::\n");
+    const switched = doc.type.create(null, [
+      doc.child(0).type.create({ ...doc.child(0).attrs, alertType: "WARNING" }, doc.child(0).content),
+    ]);
+    expect(serializeMarkdown(testSchema, switched)).toBe("::: warning\nA.\n:::\n");
+  });
+
+  it("keeps HTML <details> written as HTML", () => {
+    const md = "<details>\n<summary>HTML</summary>\n\nBody.\n</details>\n";
+    const doc = parseMarkdown(testSchema, md);
+    expect(doc.child(0).attrs.detailsStyle).toBeNull();
+    expect(serializeMarkdown(testSchema, doc)).toBe(md);
   });
 });

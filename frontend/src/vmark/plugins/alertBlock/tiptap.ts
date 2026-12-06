@@ -28,6 +28,7 @@ import { Plugin, PluginKey, TextSelection } from "@tiptap/pm/state";
 import type { EditorView } from "@tiptap/pm/view";
 import type { Content } from "mdast";
 import { parseInlineMarkdown } from "@/utils/markdownPipeline/inlineParser";
+import { aliasFor } from "@/utils/markdownPipeline/plugins/containerAlert";
 import { blockInsertPos } from "../shared/blockInsertPos";
 import { wrapSpannedBlocks } from "../shared/wrapBlocks";
 import { sourceLineAttr } from "../shared/sourceLineAttr";
@@ -146,8 +147,9 @@ function inlineMdastToDomSpecs(nodes: readonly Content[]): DomSpecChild[] {
   return out;
 }
 
-function renderAlertTitleContent(alertType: AlertType, title: string | null): DomSpecChild {
-  if (!title) return alertType;
+/** Default title text: the alias keyword (`::: info` → INFO) when it still names the type. */
+function renderAlertTitleContent(alertType: AlertType, title: string | null, keyword?: string): DomSpecChild {
+  if (!title) return keyword ? keyword.toUpperCase() : alertType;
   const specs = inlineMdastToDomSpecs(parseInlineMarkdown(title));
   return ["span", { class: "alert-title-text" }, ...(specs.length > 0 ? specs : [title])];
 }
@@ -189,6 +191,18 @@ export const alertBlockExtension = Node.create({
           return title ? { "data-alert-title": title } : {};
         },
       },
+      // litemd: alias keyword of a container alert (`::: info` / `::: danger`), written back as written
+      keyword: {
+        default: null,
+        parseHTML: (element) => {
+          const el = element as HTMLElement;
+          return aliasFor(el.getAttribute("data-alert-keyword"), normalizeAlertType(el.getAttribute("data-alert-type"))) ?? null;
+        },
+        renderHTML: (attributes) => {
+          const keyword = aliasFor(attributes.keyword, normalizeAlertType(attributes.alertType));
+          return keyword ? { "data-alert-keyword": keyword } : {};
+        },
+      },
       fenceLength: {
         default: null,
         parseHTML: (element) =>
@@ -214,7 +228,7 @@ export const alertBlockExtension = Node.create({
         ...HTMLAttributes,
         class: `alert-block alert-${alertType.toLowerCase()}`,
       },
-      ["div", { class: "alert-title", contenteditable: "false" }, renderAlertTitleContent(alertType, customTitle)],
+      ["div", { class: "alert-title", contenteditable: "false" }, renderAlertTitleContent(alertType, customTitle, aliasFor(node.attrs.keyword, alertType))],
       ["div", { class: "alert-content" }, 0],
     ];
   },
@@ -262,7 +276,8 @@ export const alertBlockExtension = Node.create({
               if (normalizeAlertType(node.attrs.alertType) === normalized) return true;
               if (dispatch) {
                 const pos = $from.before(d);
-                dispatch(state.tr.setNodeMarkup(pos, null, { ...node.attrs, alertType: normalized }));
+                // Switching the type drops an alias keyword (`::: info` switched to WARNING is `::: warning`)
+                dispatch(state.tr.setNodeMarkup(pos, null, { ...node.attrs, alertType: normalized, keyword: null }));
               }
               return true;
             }

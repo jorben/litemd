@@ -68,7 +68,13 @@ export function convertDetails(
     context.schema
   );
 
-  return detailsType.create({ open: node.open ?? false, sourceLine }, [summaryNode, ...children]);
+  const attrs: Record<string, unknown> = { open: node.open ?? false, sourceLine };
+  // litemd: `::: details` keeps its syntax (and a longer fence) for writeback
+  if (node.style === "container") {
+    attrs.detailsStyle = "container";
+    if (node.fenceLength && node.fenceLength > 3) attrs.fenceLength = node.fenceLength;
+  }
+  return detailsType.create(attrs, [summaryNode, ...children]);
 }
 
 export function convertAlert(
@@ -92,6 +98,7 @@ export function convertAlert(
     attrs.alertStyle = "container";
     if (node.title) attrs.title = node.title;
     if (node.fenceLength && node.fenceLength > 3) attrs.fenceLength = node.fenceLength;
+    if (node.keyword) attrs.keyword = node.keyword;
   }
 
   return alertType.create(attrs, children);

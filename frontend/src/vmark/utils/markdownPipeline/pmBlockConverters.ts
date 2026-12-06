@@ -50,6 +50,7 @@ import type {
 } from "mdast";
 import type { Math } from "mdast-util-math";
 import type { Alert, Toc, Yaml } from "./types";
+import { aliasFor } from "./plugins/containerAlert";
 export type PmToMdastNode = Content | ListItem;
 
 export interface PmToMdastContext {
@@ -133,12 +134,15 @@ export function convertAlertBlock(context: PmToMdastContext, node: PMNode): Bloc
       typeof node.attrs.fenceLength === "number" && node.attrs.fenceLength > 3
         ? node.attrs.fenceLength
         : undefined;
+    // litemd: `::: info` / `::: danger` are written back as written, unless the type was switched
+    const keyword = aliasFor(node.attrs.keyword, alertType);
     return {
       type: "alert",
       alertType: alertType as Alert["alertType"],
       style: "container",
       ...(title ? { title } : {}),
       ...(fenceLength ? { fenceLength } : {}),
+      ...(keyword ? { keyword } : {}),
       children: bodyChildren,
     };
   }

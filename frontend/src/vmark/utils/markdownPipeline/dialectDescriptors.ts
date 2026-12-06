@@ -257,7 +257,7 @@ export const DIALECT: readonly PluginDescriptor[] = [
       "inline-summary": "never",
     },
     reason:
-      "litemd: parses fenced container alerts (`::: tip/note/important/warning/caution`). " +
+      "litemd: parses fenced container alerts (`::: tip/note/important/warning/caution/info/danger`) and `::: details`. " +
       "Loaded conditionally in `document`, unconditionally in `source-position` and " +
       "`details-body` (so containers work inside `<details>`), and excluded from inline summaries.",
   },

@@ -76,6 +76,8 @@ export interface WikiLink {
 // Alert block types (GitHub-style markdown alerts & fenced container alerts)
 export type AlertType = "NOTE" | "TIP" | "IMPORTANT" | "WARNING" | "CAUTION";
 export type AlertStyle = "blockquote" | "container";
+/** litemd: container keywords shown with an existing alert style (VitePress / Docusaurus). */
+export type AlertKeywordAlias = "info" | "danger";
 
 export interface Alert {
   type: "alert";
@@ -86,6 +88,11 @@ export interface Alert {
   title?: string;
   /** Opening colon fence length for container alerts when > 3. */
   fenceLength?: number;
+  /**
+   * litemd: the keyword a container alert was written with when it is an alias
+   * (`::: info` → NOTE, `::: danger` → CAUTION), so it is written back as written.
+   */
+  keyword?: AlertKeywordAlias;
   children: import("mdast").BlockContent[];
   position?: UnistPosition;
 }
@@ -109,6 +116,10 @@ export interface Details {
    * summary are written back and its text is escaped exactly once.
    */
   summaryChildren?: import("mdast").PhrasingContent[];
+  /** litemd: written as a fenced container (`::: details Summary`) rather than HTML. */
+  style?: "container";
+  /** litemd: opening colon fence length of a container when > 3. */
+  fenceLength?: number;
   children: BlockContentBase[];
   position?: UnistPosition;
 }

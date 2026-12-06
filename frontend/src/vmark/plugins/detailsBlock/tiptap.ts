@@ -113,6 +113,23 @@ export const detailsBlockExtension = Node.create({
         parseHTML: (element) => (element as HTMLElement).hasAttribute("open"),
         renderHTML: (attributes) => (attributes.open ? { open: "open" } : {}),
       },
+      // litemd: written as `::: details` (VitePress) rather than HTML; kept for writeback
+      detailsStyle: {
+        default: null,
+        parseHTML: (element) => ((element as HTMLElement).getAttribute("data-details-style") === "container" ? "container" : null),
+        renderHTML: (attributes) => (attributes.detailsStyle === "container" ? { "data-details-style": "container" } : {}),
+      },
+      fenceLength: {
+        default: null,
+        parseHTML: (element) => {
+          const n = Number.parseInt((element as HTMLElement).getAttribute("data-details-fence-length") ?? "", 10);
+          return Number.isInteger(n) && n > 3 ? n : null;
+        },
+        renderHTML: (attributes) =>
+          typeof attributes.fenceLength === "number" && attributes.fenceLength > 3
+            ? { "data-details-fence-length": String(attributes.fenceLength) }
+            : {},
+      },
     };
   },
 
