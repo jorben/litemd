@@ -59,6 +59,11 @@ export function convertDetailsBlock(context: PmToMdastContext, node: PMNode): De
     open: Boolean(node.attrs.open),
     summary: summaryNode ? summaryNode.textContent : "Details",
     ...(summaryChildren.length > 0 ? { summaryChildren } : {}),
+    // litemd: a block written as `::: details` is written back in that syntax
+    ...(node.attrs.detailsStyle === "container" ? { style: "container" as const } : {}),
+    ...(node.attrs.detailsStyle === "container" && typeof node.attrs.fenceLength === "number" && node.attrs.fenceLength > 3
+      ? { fenceLength: node.attrs.fenceLength }
+      : {}),
     children,
   };
 }

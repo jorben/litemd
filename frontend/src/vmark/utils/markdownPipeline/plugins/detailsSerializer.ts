@@ -29,6 +29,7 @@
  * @module utils/markdownPipeline/plugins/detailsSerializer
  */
 import type { Details } from "../types";
+import { containerDetailsToMarkdown } from "./containerAlert";
 
 /** The construct open while a summary's inline content is being written. */
 export const DETAILS_SUMMARY_CONSTRUCT = "detailsSummary";
@@ -67,6 +68,8 @@ export function detailsHandler(
   state: DetailsHandlerState,
   info: { before: string; after: string }
 ): string {
+  // litemd: a block written as `::: details` is written back in that syntax
+  if (node.style === "container") return containerDetailsToMarkdown(node, state, info);
   const exit = state.enter("details");
   const tracker = state.createTracker(info);
   const openAttr = node.open ? " open" : "";
