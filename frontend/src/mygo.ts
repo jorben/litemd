@@ -395,6 +395,14 @@ export const Shell = {
   readClipboardText(): Promise<string> {
     return call("Shell.ReadClipboardText");
   },
+  /**
+   * ReplaceClipboardHTML 把页面刚复制到剪贴板的 HTML 换成 html（给 Word 等文字处理软件用的版本，见 internal/richclip）。
+   * text 是这次复制写入的纯文本，用来确认剪贴板里还是这次复制的内容；WebKit 可能还没写完，对不上时稍等重试几次，
+   * 仍对不上（用户已在别处复制了别的）就不动。返回 false 表示本平台不需要替换，页面以后不必再调用。
+   */
+  replaceClipboardHTML(html: string, text: string): Promise<boolean> {
+    return call("Shell.ReplaceClipboardHTML", html, text);
+  },
   /** RevealInFolder 在访达 / 资源管理器中显示文档本身，或文档引用的文件（ref 为空时为文档）。 */
   revealInFolder(ref: string): Promise<void> {
     return call("Shell.RevealInFolder", ref);
