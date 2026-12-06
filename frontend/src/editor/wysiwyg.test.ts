@@ -23,6 +23,12 @@ describe("WysiwygEditor", () => {
     ed.editor.chain().focus().insertContent("你好").run();
     expect(ed.serialize()).toBe("你好\n");
   });
+  it("载入与重新载入后光标在文档开头（不在文末，聚焦时不会滚到底部）", () => {
+    const ed = make("# 标题\n\n第一段。\n\n第二段。\n", false);
+    expect(ed.editor.state.selection.from).toBe(1);
+    ed.load("甲\n\n乙\n\n丙\n");
+    expect(ed.editor.state.selection.from).toBe(1);
+  });
   it("以表格结尾的文档载入后不编辑：原样输出", () => {
     const src = "| a | b |\n|---|---|\n| 1 | 2 |\n";
     expect(make(src).peek().text).toBe(src);

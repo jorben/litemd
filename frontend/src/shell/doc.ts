@@ -12,7 +12,7 @@ import { LITEMD_DOC_TYPE, dirOf, findMarkdownImageRefs, needsImport, notePaste, 
 import { PageSync } from "../sync/pageSync";
 import { host, onHostCommand, realHost, toBase64 } from "../host";
 import { getSettings, setSettings, type PageSettings } from "../settings/store";
-import { NodeSelection } from "@tiptap/pm/state";
+import { NodeSelection, TextSelection } from "@tiptap/pm/state";
 import { useLinkCreatePopupStore } from "@/stores/linkCreatePopupStore";
 import { bindHostPopups } from "@/plugins/shared/hostPopups";
 import { bindHostSettings } from "@/plugins/shared/hostSettings";
@@ -293,10 +293,37 @@ export async function docPage(app: HTMLElement): Promise<void> {
     requestAnimationFrame(() => {
       setScrollRatio(ratio);
       if (!initial) {
-        if (next === "wysiwyg") rich.editor.commands.focus();
+        if (next === "wysiwyg") focusRichInView();
         else if (source && (next === "source" || next === "split")) source.focus();
       }
     });
+  }
+
+  /**
+   * 切到所见即所得时聚焦，但不滚动正文：刚恢复的滚动位置要保住。光标不在视野里（如刚打开文件，光标在开头）
+   * 就移到视野顶部第一处可放光标的位置；Tiptap 的 focus() 默认会滚到光标处，这里关掉。
+   */
+  function focusRichInView(): void {
+    const view = rich.editor.view;
+    const sr = richScroll.getBoundingClientRect();
+    const inView = (pos: number): boolean => {
+      try {
+        const c = view.coordsAtPos(pos);
+        return c.bottom > sr.top && c.top < sr.bottom;
+      } catch {
+        return false;
+      }
+    };
+    const { state } = view;
+    if (!inView(state.selection.head)) {
+      const dr = view.dom.getBoundingClientRect();
+      const hit = view.posAtCoords({ left: dr.left + Math.min(40, dr.width / 2), top: Math.max(sr.top, dr.top) + 8 });
+      if (hit) {
+        const sel = TextSelection.near(state.doc.resolve(hit.pos));
+        if (inView(sel.head)) view.dispatch(state.tr.setSelection(sel));
+      }
+    }
+    rich.editor.commands.focus(null, { scrollIntoView: false });
   }
 
   function activeScroller(): HTMLElement | null {
