@@ -4,6 +4,7 @@
 //   - 序列化：serializeWithBaseline，推送成功后 commit 更新基线（6.3 第 6 步）。
 import { Editor, type Extensions } from "@tiptap/core";
 import { Fragment, Slice, type Node as PMNode, type Schema } from "@tiptap/pm/model";
+import { Selection } from "@tiptap/pm/state";
 import type { Mappable } from "@tiptap/pm/transform";
 import { VIEW_STATE_META } from "@/plugins/detailsBlock/tiptap";
 import {
@@ -202,6 +203,8 @@ export class WysiwygEditor {
     try {
       const { state } = this.editor;
       const tr = state.tr.replaceWith(0, state.doc.content.size, base.doc.content);
+      // 整篇替换会把选区映射到文末，之后任何「滚到选区」（进入所见即所得时聚焦等）都会跳到文档底部：光标放回开头
+      tr.setSelection(Selection.atStart(tr.doc));
       tr.setMeta("addToHistory", false).setMeta("preventUpdate", true);
       this.editor.view.dispatch(tr);
     } finally {
