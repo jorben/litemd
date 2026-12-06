@@ -12,6 +12,8 @@ export interface Host {
   importDropped(paths: string[]): Promise<string[]>;
   fetchImage(url: string): Promise<Blob>;
   readClipboardText(): Promise<string>;
+  /** 把刚复制到剪贴板的 HTML 换成 html（text 是这次复制的纯文本）；false 表示本平台不需要 */
+  replaceClipboardHTML(html: string, text: string): Promise<boolean>;
   revealInFolder(ref: string): Promise<void>;
   /** 发给外壳的命令（与菜单命令同一套 ID） */
   command(id: string): void;
@@ -61,6 +63,7 @@ export const realHost: Host = {
     return new Blob([fromBase64(img.data).buffer as ArrayBuffer], { type: img.mime });
   },
   readClipboardText: () => Shell.readClipboardText(),
+  replaceClipboardHTML: (html, text) => Shell.replaceClipboardHTML(html, text),
   revealInFolder: (ref) => Shell.revealInFolder(ref),
   command(id) {
     commandListeners.forEach((fn) => fn(id));

@@ -10,10 +10,12 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"github.com/egoist/mygo"
 	"github.com/jorben/litemd/internal/l10n"
 	"github.com/jorben/litemd/internal/localpath"
+	"github.com/jorben/litemd/internal/richclip"
 
 	"github.com/jorben/litemd/internal/session"
 )
@@ -241,6 +243,35 @@ func (ShellService) ReadClipboardText(ctx context.Context) (string, error) {
 	}
 	return mygo.Clipboard.ReadText(), nil
 }
+
+// ReplaceClipboardHTML 把页面刚复制到剪贴板的 HTML 换成 html（给 Word 等文字处理软件用的版本，见 internal/richclip）。
+// text 是这次复制写入的纯文本，用来确认剪贴板里还是这次复制的内容；WebKit 可能还没写完，对不上时稍等重试几次，
+// 仍对不上（用户已在别处复制了别的）就不动。返回 false 表示本平台不需要替换，页面以后不必再调用。
+func (ShellService) ReplaceClipboardHTML(ctx context.Context, html, text string) (bool, error) {
+	if mygo.CallerWindow(ctx) == nil {
+		return false, session.ErrNoDocument
+	}
+	for i := range clipboardRetries {
+		if i > 0 {
+			time.Sleep(clipboardRetryDelay)
+		}
+		var ok bool
+		var err error
+		mygo.RunOnMain(func() { ok, err = richclip.Replace(html, text) })
+		if errors.Is(err, richclip.ErrUnsupported) {
+			return false, nil
+		}
+		if err != nil || ok {
+			return true, err
+		}
+	}
+	return true, nil
+}
+
+const (
+	clipboardRetries    = 5
+	clipboardRetryDelay = 30 * time.Millisecond
+)
 
 // SameOrigin 报告 target 是否与 current 同源（scheme + host + port）。
 func SameOrigin(current, target string) bool {

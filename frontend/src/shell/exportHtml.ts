@@ -46,7 +46,8 @@ export function lightVars(): string {
   return `:root{${vars.map(([k, v]) => `${k}:${v}`).join(";")}}`;
 }
 
-async function toDataURL(url: string): Promise<string | null> {
+/** 取 url 的内容转成 data: 地址；取不到时返回 null。 */
+export async function toDataURL(url: string): Promise<string | null> {
   try {
     const r = await fetch(url);
     if (!r.ok) return null;

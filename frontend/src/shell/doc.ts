@@ -25,6 +25,7 @@ import { countWords, sourceHeadings } from "./text";
 import { outlineHidden, outlineTree, visibleAnchor, type OutlineTree } from "./outline";
 import { mapByAnchors } from "./splitScroll";
 import { buildExportHtml } from "./exportHtml";
+import { afterRichCopy } from "./wordCopy";
 import { CaretHint, type FormatChain } from "./caretFormat";
 import { ImagePopup } from "./imagePopup";
 import { applyLanguage, isEnglish, t } from "./i18n";
@@ -1404,9 +1405,13 @@ export async function docPage(app: HTMLElement): Promise<void> {
   );
   // 复制 / 剪切时附上本文档路径，粘贴到别的文档时据此找到相对路径引用的图片。只能在编辑器自己写剪贴板
   // （ProseMirror、CodeMirror 都会 preventDefault）之后追加，所以挂在冒泡阶段。
+  // 从预览 / 所见即所得复制时，另备一份给 Word 等文字处理软件用的 HTML（wordCopy.ts）。
   for (const type of ["copy", "cut"] as const) {
     app.addEventListener(type, (e) => {
-      if (e.defaultPrevented && e.clipboardData && state?.path) e.clipboardData.setData(LITEMD_DOC_TYPE, state.path);
+      if (!e.defaultPrevented || !e.clipboardData) return;
+      if (state?.path) e.clipboardData.setData(LITEMD_DOC_TYPE, state.path);
+      const target = e.target instanceof Element ? e.target : (e.target as Node | null)?.parentElement;
+      if (target?.closest(".ProseMirror") && !target.closest(".cm-editor")) void afterRichCopy(e.clipboardData);
     });
   }
   onFileDrop(async ({ paths }) => {
